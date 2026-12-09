@@ -312,7 +312,7 @@
 
     <div class="pill">
       <div class="stats">
-        <span>在场 <b id="stat-count">0</b>/<span id="stat-max">150</span></span>
+        <span>在场 <b id="stat-count">0</b>/<span id="stat-max">56</span></span>
         <span>·</span>
         <span>冰爆 <b id="stat-bursts">0</b></span>
       </div>
@@ -343,74 +343,75 @@
       var W = window.innerWidth;
       var H = window.innerHeight;
       var DPR = Math.min(window.devicePixelRatio || 1, 2);
-      var MAX_ITEMS = W < 640 ? 96 : 150;
+      var MAX_ITEMS = W < 640 ? 36 : 56;
       var FONT_UI = '700 18px ' + getComputedStyle(document.body).fontFamily;
       statMax.textContent = String(MAX_ITEMS);
 
       // 物理参数
       var GRAVITY = 1380;
-      var AIR_DAMP = 0.996;
-      var ANG_DAMP = 0.986;
-      var SUBSTEPS = 3;
-      var CELL_SIZE = 104;
+      var AIR_DAMP = 0.993;
+      var ANG_DAMP = 0.975;
+      var SUBSTEPS = 2;
+      var SOLVER_ITERS = 6;
+      var CELL_SIZE = 156;
       var HOLD_GRACE_MS = 160;
       var HOLD_EXPLODE_MS = 960;
 
-      // 素材定义（权重、碰撞双球/单球形状、物理弹性）
+      // 素材定义（整体放大约 1.4x，避免画面过于细碎密集）
       // spheres: [{ oy: 归一化垂直偏移(-0.5..0.5), r: 归一化半径(相对高度) }]
       var TYPES = [
         {
           id: 'fumo_classic',
           src: 'assets/fumo_classic.png',
           weight: 28,
-          baseH: 132,
-          restitution: 0.44,
-          mass: 1.35,
+          baseH: 185,
+          restitution: 0.42,
+          mass: 1.4,
           spheres: [{ oy: -0.18, r: 0.30 }, { oy: 0.18, r: 0.28 }]
         },
         {
           id: 'fumo_summer',
           src: 'assets/fumo_summer.png',
           weight: 22,
-          baseH: 128,
-          restitution: 0.46,
-          mass: 1.3,
+          baseH: 180,
+          restitution: 0.44,
+          mass: 1.35,
           spheres: [{ oy: -0.18, r: 0.30 }, { oy: 0.17, r: 0.27 }]
         },
         {
           id: 'frozen_frog',
           src: 'assets/frozen_frog.png',
           weight: 15,
-          baseH: 88,
-          restitution: 0.62,
-          mass: 1.1,
+          baseH: 126,
+          restitution: 0.56,
+          mass: 1.15,
           spheres: [{ oy: 0, r: 0.44 }]
         },
         {
           id: 'ice_parfait',
           src: 'assets/ice_parfait.png',
           weight: 13,
-          baseH: 102,
-          restitution: 0.40,
-          mass: 1.4,
+          baseH: 146,
+          restitution: 0.38,
+          mass: 1.45,
           spheres: [{ oy: 0.04, r: 0.42 }]
         },
         {
           id: 'ice_nine',
           src: 'assets/ice_nine.png',
           weight: 12,
-          baseH: 78,
-          restitution: 0.68,
-          mass: 0.95,
+          baseH: 114,
+          restitution: 0.62,
+          mass: 1.0,
           spheres: [{ oy: 0, r: 0.43 }]
         },
         {
           id: 'ice_popsicle',
           src: 'assets/ice_popsicle.png',
           weight: 10,
-          baseH: 98,
-          restitution: 0.56,
-          mass: 0.85,
+          baseH: 140,
+          restitution: 0.50,
+          mass: 0.9,
           spheres: [{ oy: -0.16, r: 0.26 }, { oy: 0.16, r: 0.22 }]
         }
       ];
@@ -565,21 +566,47 @@
         }
       }
 
+      function wakeBody(b) {
+        if (!b) return;
+        b.asleep = false;
+        b.stillTime = 0;
+      }
+
+      function wakeAround(cx, cy, radius) {
+        var r2 = radius * radius;
+        for (var i = 0; i < bodies.length; i++) {
+          var b = bodies[i];
+          var dx = b.x - cx, dy = b.y - cy;
+          if (dx * dx + dy * dy <= r2) {
+            b.asleep = false;
+            b.stillTime = 0;
+          }
+        }
+      }
+
+      function wakeAll() {
+        for (var i = 0; i < bodies.length; i++) {
+          bodies[i].asleep = false;
+          bodies[i].stillTime = 0;
+        }
+      }
+
       function resize() {
         W = window.innerWidth;
         H = window.innerHeight;
         DPR = Math.min(window.devicePixelRatio || 1, 2);
-        MAX_ITEMS = W < 640 ? 96 : 150;
+        MAX_ITEMS = W < 640 ? 36 : 56;
         statMax.textContent = String(MAX_ITEMS);
         canvas.width = Math.round(W * DPR);
         canvas.height = Math.round(H * DPR);
         initSnow();
-        // 把超出边界的物体拉回
+        // 把超出边界的物体拉回并唤醒
         for (var i = 0; i < bodies.length; i++) {
           var b = bodies[i];
           b.x = Math.max(b.boundR, Math.min(W - b.boundR, b.x));
           if (b.y > H - b.boundR) b.y = H - b.boundR;
         }
+        wakeAll();
       }
       window.addEventListener('resize', resize);
 
@@ -600,8 +627,8 @@
 
         var rawSize = opts.exactScale !== undefined
           ? opts.exactScale
-          : (0.86 + Math.random() * 0.32) * (opts.scale || 1);
-        var scaleFactor = (W < 640 ? 0.78 : 1) * rawSize;
+          : (0.88 + Math.random() * 0.28) * (opts.scale || 1);
+        var scaleFactor = (W < 640 ? 0.76 : 1) * rawSize;
         var baseH = type.baseH * scaleFactor;
         var baseW = baseH * type.aspect;
         var baseSpheres = type.spheres.map(function (s) {
@@ -630,6 +657,13 @@
           baseMass: baseMass,
           chargeScale: 1,
           charge: 0,
+          asleep: false,
+          stillTime: 0,
+          supported: false,
+          motion: 10,
+          prevX: opts.x,
+          prevY: opts.y,
+          prevAng: opts.ang !== undefined ? opts.ang : 0,
           w: baseW,
           h: baseH,
           spheres: baseSpheres.map(function (s) { return { oy: s.oy, r: s.r }; }),
@@ -716,6 +750,7 @@
           var dy = b.y - cy;
           var dist = Math.hypot(dx, dy);
           if (dist < blastR && dist > 1) {
+            wakeBody(b);
             var falloff = 1 - dist / blastR;
             var impulse = (maxImpulse + Math.random() * 180) * falloff * falloff;
             b.vx += (dx / dist) * impulse;
@@ -728,6 +763,7 @@
       // 短暂点击：原元素保留弹跳，生成较小的增殖元素
       function triggerShortBurst(target) {
         burstCount++;
+        wakeBody(target);
         var cx = target.x;
         var cy = target.y;
 
@@ -736,17 +772,17 @@
         target.omega += (Math.random() - 0.5) * 11;
         target.pop = 1.0;
 
-        applyRadialBlast(cx, cy, W < 640 ? 180 : 240, 380, target);
+        applyRadialBlast(cx, cy, W < 640 ? 220 : 280, 390, target);
 
         var spawnN = W < 640 ? 3 : 4;
         for (var j = 0; j < spawnN; j++) {
           var angle = -Math.PI * 0.92 + (j / Math.max(1, spawnN - 1)) * Math.PI * 0.84 + (Math.random() - 0.5) * 0.25;
           var speed = 280 + Math.random() * 260;
-          var miniScale = 0.48 + Math.random() * 0.20;
+          var miniScale = 0.54 + Math.random() * 0.16;
           spawnBody({
             type: pickType(j < 2),
-            x: Math.max(36, Math.min(W - 36, cx + Math.cos(angle) * 22)),
-            y: Math.min(H - 36, cy + Math.sin(angle) * 18),
+            x: Math.max(46, Math.min(W - 46, cx + Math.cos(angle) * 26)),
+            y: Math.min(H - 46, cy + Math.sin(angle) * 22),
             vx: Math.cos(angle) * speed,
             vy: Math.sin(angle) * speed - 100,
             omega: (Math.random() - 0.5) * 12,
@@ -755,7 +791,7 @@
           });
         }
 
-        emitRing(cx, cy, 130);
+        emitRing(cx, cy, 150);
         emitParticles(cx, cy, 14, null, 340);
         if (Math.random() < 0.5) emitNineText(cx, cy);
         playBurstSound(0.85);
@@ -772,12 +808,12 @@
         var idx = bodies.indexOf(target);
         if (idx !== -1) bodies.splice(idx, 1);
 
-        applyRadialBlast(cx, cy, (W < 640 ? 280 : 380) * (0.75 + 0.25 * pwr), 720 * pwr, null);
+        applyRadialBlast(cx, cy, (W < 640 ? 300 : 420) * (0.75 + 0.25 * pwr), 720 * pwr, null);
 
         // 明确生成大小不一的碎片组合（迷你 / 标准 / 巨型混搭）
         var scalePool = W < 640
-          ? [0.46, 0.62, 0.88, 1.15, 1.32]
-          : [0.44, 0.56, 0.74, 0.96, 1.16, 1.36];
+          ? [0.54, 0.72, 0.96, 1.22]
+          : [0.50, 0.68, 0.88, 1.08, 1.28];
         // 打乱顺序让各位置大小随机分布
         for (var s = scalePool.length - 1; s > 0; s--) {
           var rIdx = Math.floor(Math.random() * (s + 1));
@@ -790,11 +826,11 @@
         for (var j = 0; j < spawnN; j++) {
           var angle = (j / spawnN) * Math.PI * 2 + (Math.random() - 0.5) * 0.35;
           var speed = 360 + Math.random() * 380 * pwr;
-          var sVal = scalePool[j] * (0.92 + Math.random() * 0.16);
+          var sVal = scalePool[j] * (0.94 + Math.random() * 0.12);
           spawnBody({
             type: pickType(j < Math.ceil(spawnN / 2)),
-            x: Math.max(42, Math.min(W - 42, cx + Math.cos(angle) * 28)),
-            y: Math.min(H - 42, cy + Math.sin(angle) * 28),
+            x: Math.max(52, Math.min(W - 52, cx + Math.cos(angle) * 32)),
+            y: Math.min(H - 52, cy + Math.sin(angle) * 32),
             vx: Math.cos(angle) * speed,
             vy: Math.sin(angle) * speed - 220,
             omega: (Math.random() - 0.5) * 16,
@@ -803,7 +839,7 @@
           });
         }
 
-        emitRing(cx, cy, 260 * pwr);
+        emitRing(cx, cy, 280 * pwr);
         emitParticles(cx, cy, 32, null, 560);
         floatTexts.push({
           x: cx,
@@ -825,6 +861,7 @@
 
         for (var i = 0; i < bodies.length; i++) {
           var b = bodies[i];
+          wakeBody(b);
           var dx = b.x - cx;
           var dy = b.y - cy;
           var dist = Math.max(24, Math.hypot(dx, dy));
@@ -835,7 +872,7 @@
           b.pop = 0.7;
         }
 
-        var addN = W < 640 ? 7 : 11;
+        var addN = W < 640 ? 4 : 6;
         for (var j = 0; j < addN; j++) {
           var a = -Math.PI + (j / Math.max(1, addN - 1)) * Math.PI + (Math.random() - 0.5) * 0.2;
           var sp = 380 + Math.random() * 440;
@@ -850,7 +887,7 @@
           });
         }
 
-        emitRing(cx, cy, 320);
+        emitRing(cx, cy, 340);
         emitParticles(cx, cy, 34, null, 580);
         emitNineText(cx, cy);
         playBurstSound(1.6);
@@ -858,13 +895,14 @@
       }
 
       function dropWave(count, fromClickX, fromClickY, ensureAll) {
+        wakeAll();
         for (var i = 0; i < count; i++) {
           var sx = fromClickX !== undefined
-            ? Math.max(50, Math.min(W - 50, fromClickX + (Math.random() - 0.5) * 260))
-            : 60 + Math.random() * Math.max(40, W - 120);
+            ? Math.max(64, Math.min(W - 64, fromClickX + (Math.random() - 0.5) * 260))
+            : 80 + Math.random() * Math.max(40, W - 160);
           var sy = fromClickY !== undefined
-            ? fromClickY - 20 - i * 40
-            : -60 - i * 46 - Math.random() * 80;
+            ? fromClickY - 20 - i * 48
+            : -80 - i * 56 - Math.random() * 80;
           var chosen = (ensureAll && i < TYPES.length) ? TYPES[i] : pickType(i % 4 === 0);
           spawnBody({
             type: chosen,
@@ -882,13 +920,13 @@
         resize();
         bodies.length = 0;
         burstCount = 0;
-        var initial = W < 640 ? 11 : 16;
+        var initial = W < 640 ? 7 : 10;
         dropWave(initial, undefined, undefined, true);
         updateStats();
       }
 
       btnRain.addEventListener('click', function () {
-        dropWave(W < 640 ? 10 : 16);
+        dropWave(W < 640 ? 6 : 8);
         playPopSound();
       });
       btnBoom.addEventListener('click', centerBigBang);
@@ -898,7 +936,7 @@
         }
         bodies.length = 0;
         burstCount = 0;
-        dropWave(W < 640 ? 8 : 12);
+        dropWave(W < 640 ? 6 : 8, undefined, undefined, true);
         playPopSound();
         updateStats();
       });
@@ -945,6 +983,8 @@
           drag.moved = false;
           drag.exploded = false;
           drag.samples = [{ x: px, y: py, t: drag.downTime }];
+          wakeBody(hit);
+          wakeAround(hit.x, hit.y, hit.boundR * 2.8);
           hit.vx = 0;
           hit.vy = 0;
           hit.omega *= 0.2;
@@ -954,12 +994,12 @@
           // 点击空白处：在鼠标位置生成较小的 Fumo/冰元素！
           var created = spawnBody({
             type: pickType(Math.random() < 0.6),
-            x: Math.max(40, Math.min(W - 40, px)),
-            y: Math.max(40, Math.min(H - 40, py)),
+            x: Math.max(46, Math.min(W - 46, px)),
+            y: Math.max(46, Math.min(H - 46, py)),
             vx: (Math.random() - 0.5) * 200,
             vy: -140 - Math.random() * 120,
             omega: (Math.random() - 0.5) * 7,
-            exactScale: 0.52 + Math.random() * 0.20,
+            exactScale: 0.56 + Math.random() * 0.16,
             pop: 1.0
           });
           if (created) {
@@ -988,6 +1028,7 @@
         var targetY = Math.max(24, Math.min(H - 24, py + drag.offY));
         b.x = targetX;
         b.y = targetY;
+        wakeAround(b.x, b.y, b.boundR * 2.4);
 
         var now = performance.now();
         drag.samples.push({ x: px, y: py, t: now });
@@ -1042,8 +1083,10 @@
       canvas.addEventListener('pointerup', endDrag);
       canvas.addEventListener('pointercancel', endDrag);
 
-      // 双球刚体碰撞解算
-      function resolvePair(a, b) {
+      // 双球刚体碰撞解算（支持迭代松弛与休眠防抖）
+      function resolvePair(a, b, doPos) {
+        if (a.asleep && b.asleep) return;
+
         // 快速 AABB 粗筛
         var maxDist = a.boundR + b.boundR;
         var dx0 = b.x - a.x, dy0 = b.y - a.y;
@@ -1079,19 +1122,13 @@
             }
             var pen = minD - d;
 
-            var invMassA = (drag.active && drag.body === a) ? 0 : a.invMass;
-            var invMassB = (drag.active && drag.body === b) ? 0 : b.invMass;
-            var invMassSum = invMassA + invMassB;
-            if (invMassSum === 0) continue;
+            // 记录竖直或斜向V槽支撑关系，用于静置判断
+            if (ny > 0.08) a.supported = true;
+            if (ny < -0.08) b.supported = true;
 
-            // 位置修正（允许 0.5px 容差，避免堆叠抖动）
-            var corr = Math.max(0, pen - 0.5) * 0.72 / invMassSum;
-            a.x -= nx * corr * invMassA;
-            a.y -= ny * corr * invMassA;
-            b.x += nx * corr * invMassB;
-            b.y += ny * corr * invMassB;
+            var aHeld = (drag.active && drag.body === a);
+            var bHeld = (drag.active && drag.body === b);
 
-            // 相对速度（含旋转线速度）
             var cpx = ax + nx * (sa.r - pen * 0.5);
             var cpy = ay + ny * (sa.r - pen * 0.5);
             var rax = cpx - a.x, ray = cpy - a.y;
@@ -1105,13 +1142,36 @@
             var rvx = vbx - vax;
             var rvy = vby - vay;
             var velAlongN = rvx * nx + rvy * ny;
+
+            // 若其中一方在休眠，仅当真实撞击或拖拽挤压时才唤醒（静态堆重不引发连锁震颤）
+            if (a.asleep && !b.asleep && (velAlongN < -115 || bHeld)) {
+              wakeBody(a);
+            }
+            if (b.asleep && !a.asleep && (velAlongN < -115 || aHeld)) {
+              wakeBody(b);
+            }
+
+            var invMassA = (aHeld || a.asleep) ? 0 : a.invMass;
+            var invMassB = (bHeld || b.asleep) ? 0 : b.invMass;
+            var invMassSum = invMassA + invMassB;
+            if (invMassSum === 0) continue;
+
+            // 温和位置修正（高容差 + 多轮迭代，防止堆叠底盘挤压弹跳）
+            if (doPos && pen > 0.8) {
+              var corr = (pen - 0.8) * 0.30 / invMassSum;
+              a.x -= nx * corr * invMassA;
+              a.y -= ny * corr * invMassA;
+              b.x += nx * corr * invMassB;
+              b.y += ny * corr * invMassB;
+            }
+
             if (velAlongN > 0) continue;
 
-            var e = Math.abs(velAlongN) < 42 ? 0 : Math.min(a.restitution, b.restitution);
+            var e = Math.abs(velAlongN) < 95 ? 0 : Math.min(a.restitution, b.restitution);
             var raCrossN = rax * ny - ray * nx;
             var rbCrossN = rbx * ny - rby * nx;
-            var invInA = (drag.active && drag.body === a) ? 0 : a.invInertia;
-            var invInB = (drag.active && drag.body === b) ? 0 : b.invInertia;
+            var invInA = (aHeld || a.asleep) ? 0 : a.invInertia;
+            var invInB = (bHeld || b.asleep) ? 0 : b.invInertia;
 
             var denom = invMassSum + raCrossN * raCrossN * invInA + rbCrossN * rbCrossN * invInB;
             var jn = -(1 + e) * velAlongN / denom;
@@ -1125,7 +1185,7 @@
             b.vy += iy * invMassB;
             b.omega += rbCrossN * jn * invInB;
 
-            // 切向摩擦（产生自然翻滚）
+            // 切向摩擦（产生自然翻滚，静置接触时抑制高频角速度抖动）
             var tx = rvx - velAlongN * nx;
             var ty = rvy - velAlongN * ny;
             var tLen = Math.hypot(tx, ty);
@@ -1136,7 +1196,7 @@
               var rbCrossT = rbx * ty - rby * tx;
               var denomT = invMassSum + raCrossT * raCrossT * invInA + rbCrossT * rbCrossT * invInB;
               var jt = -(rvx * tx + rvy * ty) / denomT;
-              var mu = 0.28;
+              var mu = 0.34;
               if (Math.abs(jt) > jn * mu) jt = (jt > 0 ? 1 : -1) * jn * mu;
               a.vx -= tx * jt * invMassA;
               a.vy -= ty * jt * invMassA;
@@ -1144,6 +1204,11 @@
               b.vx += tx * jt * invMassB;
               b.vy += ty * jt * invMassB;
               b.omega += rbCrossT * jt * invInB;
+            }
+
+            if (Math.abs(velAlongN) < 42) {
+              a.omega *= 0.92;
+              b.omega *= 0.92;
             }
           }
         }
@@ -1156,10 +1221,18 @@
       function stepPhysics(dt) {
         var subDt = dt / SUBSTEPS;
 
+        for (var p0 = 0; p0 < bodies.length; p0++) {
+          var bp = bodies[p0];
+          bp.prevX = bp.x;
+          bp.prevY = bp.y;
+          bp.prevAng = bp.ang;
+        }
+
         for (var step = 0; step < SUBSTEPS; step++) {
           for (var i = 0; i < bodies.length; i++) {
             var b = bodies[i];
-            if (drag.active && drag.body === b) continue;
+            b.supported = false;
+            if ((drag.active && drag.body === b) || b.asleep) continue;
 
             b.vy += GRAVITY * subDt;
             b.vx *= Math.pow(AIR_DAMP, subDt * 60);
@@ -1169,8 +1242,6 @@
             b.x += b.vx * subDt;
             b.y += b.vy * subDt;
             b.ang += b.omega * subDt;
-
-            // 轻微趋向直立的微弱阻尼回正感？不，让它们自由翻滚更像 Gemini 堆！
           }
 
           // 空间哈希网格建表
@@ -1194,77 +1265,102 @@
             }
           }
 
-          checkedPairs.clear();
-          grid.forEach(function (bucket) {
-            var len = bucket.length;
-            if (len < 2) return;
-            for (var p = 0; p < len; p++) {
-              var ia = bucket[p];
-              for (var q = p + 1; q < len; q++) {
-                var ib = bucket[q];
-                var aIdx = ia < ib ? ia : ib;
-                var bIdx = ia < ib ? ib : ia;
-                var pk = aIdx * 1024 + bIdx;
-                if (checkedPairs.has(pk)) continue;
-                checkedPairs.add(pk);
-                resolvePair(bodies[aIdx], bodies[bIdx]);
+          // 多轮迭代求解（先解速度冲量并温和修位置，大幅收敛堆叠抖动）
+          for (var iter = 0; iter < SOLVER_ITERS; iter++) {
+            var doPos = (iter < 4);
+            checkedPairs.clear();
+            grid.forEach(function (bucket) {
+              var len = bucket.length;
+              if (len < 2) return;
+              for (var p = 0; p < len; p++) {
+                var ia = bucket[p];
+                for (var q = p + 1; q < len; q++) {
+                  var ib = bucket[q];
+                  var aIdx = ia < ib ? ia : ib;
+                  var bIdx = ia < ib ? ib : ia;
+                  var pk = aIdx * 1024 + bIdx;
+                  if (checkedPairs.has(pk)) continue;
+                  checkedPairs.add(pk);
+                  resolvePair(bodies[aIdx], bodies[bIdx], doPos);
+                }
+              }
+            });
+
+            // 边界碰撞（地面 + 左右墙；顶部开放让高空爆炸飞起后落回）
+            for (var k = 0; k < bodies.length; k++) {
+              var bd = bodies[k];
+              if ((drag.active && drag.body === bd) || bd.asleep) continue;
+
+              var sin = Math.sin(bd.ang), cos = Math.cos(bd.ang);
+              for (var s = 0; s < bd.spheres.length; s++) {
+                var sp = bd.spheres[s];
+                var wx = bd.x - sp.oy * sin;
+                var wy = bd.y + sp.oy * cos;
+                var rx = wx - bd.x;
+                var ry = wy - bd.y;
+
+                // 地面
+                if (wy + sp.r >= H - 0.5) {
+                  bd.supported = true;
+                  var pen = wy + sp.r - H;
+                  if (pen > 0) bd.y -= pen * 0.65;
+                  var vyContact = bd.vy + bd.omega * rx;
+                  if (vyContact > 0) {
+                    var e = vyContact < 95 ? 0 : bd.restitution;
+                    var j = -(1 + e) * vyContact / (bd.invMass + rx * rx * bd.invInertia);
+                    bd.vy += j * bd.invMass;
+                    bd.omega += rx * j * bd.invInertia;
+                    // 地面摩擦与双球防跷跷板阻尼
+                    var vxContact = bd.vx - bd.omega * ry;
+                    bd.vx -= vxContact * Math.min(0.45, 16 * subDt);
+                    bd.omega *= 0.86;
+                  }
+                }
+
+                // 左墙
+                if (wx - sp.r < 0) {
+                  bd.x += (sp.r - wx) * 0.8;
+                  if (bd.vx < 0) {
+                    bd.vx = -bd.vx * bd.restitution;
+                    bd.omega += bd.vy * 0.002;
+                  }
+                }
+
+                // 右墙
+                if (wx + sp.r > W) {
+                  bd.x -= (wx + sp.r - W) * 0.8;
+                  if (bd.vx > 0) {
+                    bd.vx = -bd.vx * bd.restitution;
+                    bd.omega -= bd.vy * 0.002;
+                  }
+                }
               }
             }
-          });
+          }
+        }
 
-          // 边界碰撞（地面 + 左右墙；顶部开放让高空爆炸飞起后落回）
-          for (var k = 0; k < bodies.length; k++) {
-            var bd = bodies[k];
-            if (drag.active && drag.body === bd) continue;
-
-            var sin = Math.sin(bd.ang), cos = Math.cos(bd.ang);
-            for (var s = 0; s < bd.spheres.length; s++) {
-              var sp = bd.spheres[s];
-              var wx = bd.x - sp.oy * sin;
-              var wy = bd.y + sp.oy * cos;
-              var rx = wx - bd.x;
-              var ry = wy - bd.y;
-
-              // 地面
-              if (wy + sp.r > H) {
-                var pen = wy + sp.r - H;
-                bd.y -= pen;
-                var vyContact = bd.vy + bd.omega * rx;
-                if (vyContact > 0) {
-                  var e = vyContact < 45 ? 0 : bd.restitution;
-                  var j = -(1 + e) * vyContact / (bd.invMass + rx * rx * bd.invInertia);
-                  bd.vy += j * bd.invMass;
-                  bd.omega += rx * j * bd.invInertia;
-                  // 地面摩擦
-                  var vxContact = bd.vx - bd.omega * ry;
-                  bd.vx -= vxContact * Math.min(0.45, 14 * subDt);
-                  bd.omega *= 0.94;
-                }
-                if (Math.abs(bd.vy) < 12 && Math.abs(bd.vx) < 12 && Math.abs(bd.omega) < 0.25) {
-                  bd.vy *= 0.6;
-                  bd.vx *= 0.85;
-                  bd.omega *= 0.7;
-                }
-              }
-
-              // 左墙
-              if (wx - sp.r < 0) {
-                bd.x += (sp.r - wx);
-                if (bd.vx < 0) {
-                  bd.vx = -bd.vx * bd.restitution;
-                  bd.omega += bd.vy * 0.002;
-                }
-              }
-
-              // 右墙
-              if (wx + sp.r > W) {
-                bd.x -= (wx + sp.r - W);
-                if (bd.vx > 0) {
-                  bd.vx = -bd.vx * bd.restitution;
-                  bd.omega -= bd.vy * 0.002;
-                }
-              }
+        // 静置休眠判定：有下方/斜向支撑且帧间实际位移极低时快速阻尼并休眠，消除堆叠高频抖动
+        for (var si = 0; si < bodies.length; si++) {
+          var sb = bodies[si];
+          if ((drag.active && drag.body === sb) || sb.asleep) continue;
+          var frameMove = Math.hypot(sb.x - sb.prevX, sb.y - sb.prevY) + Math.abs(sb.ang - sb.prevAng) * sb.boundR;
+          sb.motion = sb.motion * 0.78 + frameMove * 0.22;
+          var spdSq = sb.vx * sb.vx + sb.vy * sb.vy;
+          var angSpd = Math.abs(sb.omega) * sb.boundR;
+          if (sb.supported && ((spdSq < 60 * 60 && angSpd < 48) || sb.motion < 1.35)) {
+            sb.stillTime += dt;
+            sb.vx *= 0.56;
+            sb.vy *= 0.56;
+            sb.omega *= 0.52;
+            if (sb.stillTime >= 0.26) {
+              sb.asleep = true;
+              sb.vx = 0;
+              sb.vy = 0;
+              sb.omega = 0;
+              sb.motion = 0;
             }
+          } else {
+            sb.stillTime = Math.max(0, sb.stillTime - dt * 2);
           }
         }
       }
@@ -1428,10 +1524,11 @@
         b.charge = p;
         applyBodyScale(b, 1 + 0.92 * smooth);
 
-        // 膨胀时向上/向内微抬，避免压穿底部或左右边界
+        // 膨胀时向上/向内微抬，避免压穿底部或左右边界，同时唤醒周围邻居被推开
         if (b.y + b.boundR > H) b.y = Math.max(b.boundR, H - b.boundR);
         if (b.x - b.boundR < 0) b.x = b.boundR;
         if (b.x + b.boundR > W) b.x = W - b.boundR;
+        wakeAround(b.x, b.y, b.boundR * 1.45);
 
         if (p >= 1) {
           drag.exploded = true;
