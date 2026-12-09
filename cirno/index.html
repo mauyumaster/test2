@@ -1,0 +1,1491 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>Cirno Fumo ⑨ 增殖堆 · bingwenwang.top</title>
+  <meta name="description" content="复刻 Gemini Nano Banana 3 香蕉爆炸增殖物理交互的琪露诺 Fumo 主题版：点击冰爆增殖、拖拽甩飞、刚体堆叠碰撞。">
+  <meta name="theme-color" content="#0a0b0f">
+  <meta name="color-scheme" content="dark">
+  <link rel="icon" href='data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="%230a0b0f"/><circle cx="16" cy="16" r="10" fill="none" stroke="%2367d4ff" stroke-width="2"/><text x="16" y="21" text-anchor="middle" font-size="14" font-family="sans-serif" font-weight="bold" fill="%2367d4ff">9</text></svg>'>
+
+  <style>
+    :root {
+      --bg: #0a0b0f;
+      --ice: #67d4ff;
+      --ice-2: #a8e8ff;
+      --ice-soft: rgba(103, 212, 255, 0.14);
+      --accent: #d9a441;
+      --fg: #eef2f8;
+      --fg-2: #9ba8bd;
+      --fg-3: #647187;
+      --glass: rgba(16, 20, 30, 0.72);
+      --line: rgba(145, 210, 255, 0.16);
+      --sans: "Geist", "Outfit", ui-sans-serif, system-ui, -apple-system, "Segoe UI",
+        "PingFang SC", "HarmonyOS Sans SC", "Source Han Sans SC", "Microsoft YaHei", sans-serif;
+      --mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", "SF Mono", Menlo, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: var(--sans);
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--ice);
+      outline-offset: 3px;
+      border-radius: 6px;
+    }
+
+    /* 背景与主物理画布 */
+    #backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      background:
+        radial-gradient(68% 54% at 50% 24%, rgba(34, 96, 158, 0.24) 0%, rgba(15, 32, 62, 0.14) 48%, transparent 78%),
+        radial-gradient(50% 42% at 84% 78%, rgba(103, 212, 255, 0.08) 0%, transparent 72%),
+        linear-gradient(180deg, #090b12 0%, #0b101d 55%, #07090f 100%);
+      pointer-events: none;
+    }
+
+    #stage {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+    }
+
+    #stage.dragging {
+      cursor: grabbing;
+    }
+
+    /* 顶部极简导航 */
+    .topbar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 22px;
+      pointer-events: none;
+    }
+
+    .back-link,
+    .sound-btn {
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      height: 34px;
+      padding: 0 13px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: var(--glass);
+      backdrop-filter: blur(14px) saturate(140%);
+      -webkit-backdrop-filter: blur(14px) saturate(140%);
+      color: var(--fg-2);
+      font-size: 12.5px;
+      text-decoration: none;
+      cursor: pointer;
+      transition: border-color 0.2s, color 0.2s, transform 0.15s;
+    }
+
+    .back-link:hover,
+    .sound-btn:hover {
+      border-color: rgba(103, 212, 255, 0.45);
+      color: var(--fg);
+      transform: translateY(-1px);
+    }
+
+    .sound-btn[data-muted="1"] {
+      color: var(--fg-3);
+      border-color: rgba(255, 255, 255, 0.1);
+    }
+
+    /* 中央 Gemini 风格 HUD 提示与控制条（按钮区可点，其余透传给画布） */
+    .hud {
+      position: fixed;
+      top: clamp(58px, 11vh, 110px);
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 25;
+      width: min(680px, calc(100vw - 28px));
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      pointer-events: none;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 4px 11px;
+      border-radius: 999px;
+      border: 1px solid rgba(103, 212, 255, 0.24);
+      background: rgba(16, 26, 44, 0.56);
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      color: var(--ice-2);
+      margin-bottom: 12px;
+    }
+
+    .badge i {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--ice);
+      box-shadow: 0 0 8px var(--ice);
+      display: inline-block;
+    }
+
+    .hud h1 {
+      margin: 0;
+      font-size: clamp(24px, 4.2vw, 38px);
+      font-weight: 650;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+      color: var(--fg);
+      text-shadow: 0 2px 24px rgba(0, 0, 0, 0.65);
+    }
+
+    .hud h1 span {
+      color: var(--ice);
+    }
+
+    .hud .sub {
+      margin: 8px 0 18px;
+      font-size: clamp(12.5px, 1.8vw, 14px);
+      color: var(--fg-2);
+      line-height: 1.55;
+      text-shadow: 0 1px 12px rgba(0, 0, 0, 0.8);
+    }
+
+    /* 仿 Gemini 搜索胶囊的控制栏 */
+    .pill {
+      pointer-events: auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 8px 10px 8px 16px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.13);
+      background: rgba(24, 27, 36, 0.78);
+      backdrop-filter: blur(18px) saturate(150%);
+      -webkit-backdrop-filter: blur(18px) saturate(150%);
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+
+    .stats {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding-right: 8px;
+      border-right: 1px solid rgba(255, 255, 255, 0.1);
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--fg-2);
+      white-space: nowrap;
+    }
+
+    .stats b {
+      color: var(--ice-2);
+      font-weight: 600;
+    }
+
+    .pill-btns {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .btn {
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--fg);
+      font-family: var(--sans);
+      font-size: 12.5px;
+      font-weight: 500;
+      padding: 7px 13px;
+      border-radius: 999px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: background 0.16s, border-color 0.16s, transform 0.12s;
+    }
+
+    .btn:hover {
+      background: rgba(255, 255, 255, 0.11);
+      border-color: rgba(255, 255, 255, 0.24);
+      transform: translateY(-1px);
+    }
+
+    .btn:active {
+      transform: translateY(0) scale(0.97);
+    }
+
+    .btn-ice {
+      background: rgba(103, 212, 255, 0.16);
+      border-color: rgba(103, 212, 255, 0.4);
+      color: #dcf6ff;
+    }
+
+    .btn-ice:hover {
+      background: rgba(103, 212, 255, 0.26);
+      border-color: rgba(103, 212, 255, 0.72);
+    }
+
+    .btn-boom {
+      background: rgba(217, 164, 65, 0.16);
+      border-color: rgba(217, 164, 65, 0.38);
+      color: #f9e3b4;
+    }
+
+    .btn-boom:hover {
+      background: rgba(217, 164, 65, 0.26);
+      border-color: rgba(217, 164, 65, 0.68);
+    }
+
+    @media (max-width: 640px) {
+      .topbar { padding: 10px 12px; }
+      .hud { top: 54px; }
+      .hud .sub { margin: 6px 0 12px; }
+      .pill {
+        border-radius: 20px;
+        padding: 10px 12px;
+        gap: 8px;
+      }
+      .stats {
+        width: 100%;
+        justify-content: center;
+        padding-right: 0;
+        padding-bottom: 6px;
+        border-right: none;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      }
+      .btn { padding: 6px 11px; font-size: 12px; }
+    }
+  </style>
+</head>
+
+<body>
+  <div id="backdrop" aria-hidden="true"></div>
+  <canvas id="stage" aria-label="琪露诺 Fumo 物理互动区"></canvas>
+
+  <header class="topbar">
+    <a class="back-link" href="../">← 返回 bingwenwang.top</a>
+    <button class="sound-btn" id="btn-sound" type="button" data-muted="0" aria-pressed="true">🔊 音效开</button>
+  </header>
+
+  <section class="hud" aria-label="控制台">
+    <div class="badge"><i></i>CIRNO FUMO · ⑨ PHYSICS SANDBOX</div>
+    <h1><span>Cirno</span> ⑨ 冰爆增殖</h1>
+    <p class="sub">短点生成小元素 · 长按元素蓄力变大爆炸分裂 · 拖拽甩飞</p>
+
+    <div class="pill">
+      <div class="stats">
+        <span>在场 <b id="stat-count">0</b>/<span id="stat-max">150</span></span>
+        <span>·</span>
+        <span>冰爆 <b id="stat-bursts">0</b></span>
+      </div>
+      <div class="pill-btns">
+        <button class="btn btn-ice" id="btn-rain" type="button">❄ 狂暴空投</button>
+        <button class="btn btn-boom" id="btn-boom" type="button">💥 中心引爆</button>
+        <button class="btn" id="btn-clear" type="button">🧹 清空重置</button>
+      </div>
+    </div>
+  </section>
+
+  <script>
+    (function () {
+      'use strict';
+
+      var canvas = document.getElementById('stage');
+      var ctx = canvas.getContext('2d');
+      var statCount = document.getElementById('stat-count');
+      var statMax = document.getElementById('stat-max');
+      var statBursts = document.getElementById('stat-bursts');
+      var btnRain = document.getElementById('btn-rain');
+      var btnBoom = document.getElementById('btn-boom');
+      var btnClear = document.getElementById('btn-clear');
+      var btnSound = document.getElementById('btn-sound');
+
+      var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      var W = window.innerWidth;
+      var H = window.innerHeight;
+      var DPR = Math.min(window.devicePixelRatio || 1, 2);
+      var MAX_ITEMS = W < 640 ? 96 : 150;
+      var FONT_UI = '700 18px ' + getComputedStyle(document.body).fontFamily;
+      statMax.textContent = String(MAX_ITEMS);
+
+      // 物理参数
+      var GRAVITY = 1380;
+      var AIR_DAMP = 0.996;
+      var ANG_DAMP = 0.986;
+      var SUBSTEPS = 3;
+      var CELL_SIZE = 104;
+      var HOLD_GRACE_MS = 160;
+      var HOLD_EXPLODE_MS = 960;
+
+      // 素材定义（权重、碰撞双球/单球形状、物理弹性）
+      // spheres: [{ oy: 归一化垂直偏移(-0.5..0.5), r: 归一化半径(相对高度) }]
+      var TYPES = [
+        {
+          id: 'fumo_classic',
+          src: 'assets/fumo_classic.png',
+          weight: 28,
+          baseH: 132,
+          restitution: 0.44,
+          mass: 1.35,
+          spheres: [{ oy: -0.18, r: 0.30 }, { oy: 0.18, r: 0.28 }]
+        },
+        {
+          id: 'fumo_summer',
+          src: 'assets/fumo_summer.png',
+          weight: 22,
+          baseH: 128,
+          restitution: 0.46,
+          mass: 1.3,
+          spheres: [{ oy: -0.18, r: 0.30 }, { oy: 0.17, r: 0.27 }]
+        },
+        {
+          id: 'frozen_frog',
+          src: 'assets/frozen_frog.png',
+          weight: 15,
+          baseH: 88,
+          restitution: 0.62,
+          mass: 1.1,
+          spheres: [{ oy: 0, r: 0.44 }]
+        },
+        {
+          id: 'ice_parfait',
+          src: 'assets/ice_parfait.png',
+          weight: 13,
+          baseH: 102,
+          restitution: 0.40,
+          mass: 1.4,
+          spheres: [{ oy: 0.04, r: 0.42 }]
+        },
+        {
+          id: 'ice_nine',
+          src: 'assets/ice_nine.png',
+          weight: 12,
+          baseH: 78,
+          restitution: 0.68,
+          mass: 0.95,
+          spheres: [{ oy: 0, r: 0.43 }]
+        },
+        {
+          id: 'ice_popsicle',
+          src: 'assets/ice_popsicle.png',
+          weight: 10,
+          baseH: 98,
+          restitution: 0.56,
+          mass: 0.85,
+          spheres: [{ oy: -0.16, r: 0.26 }, { oy: 0.16, r: 0.22 }]
+        }
+      ];
+
+      var totalWeight = TYPES.reduce(function (acc, t) { return acc + t.weight; }, 0);
+      var bodies = [];
+      var particles = [];
+      var rings = [];
+      var floatTexts = [];
+      var snowMotes = [];
+      var burstCount = 0;
+      var nextUid = 1;
+
+      // 拖拽与长按状态
+      var drag = {
+        active: false,
+        pointerId: null,
+        body: null,
+        downX: 0,
+        downY: 0,
+        downTime: 0,
+        offX: 0,
+        offY: 0,
+        moved: false,
+        exploded: false,
+        samples: []
+      };
+
+      // 音效合成器（无外部音频文件）
+      var audioCtx = null;
+      var soundMuted = false;
+
+      function ensureAudio() {
+        if (soundMuted) return null;
+        if (!audioCtx) {
+          var Ctx = window.AudioContext || window.webkitAudioContext;
+          if (Ctx) audioCtx = new Ctx();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(function () {});
+        }
+        return audioCtx;
+      }
+
+      function playBurstSound(intensity) {
+        var ctxA = ensureAudio();
+        if (!ctxA) return;
+        var now = ctxA.currentTime;
+        var osc = ctxA.createOscillator();
+        var osc2 = ctxA.createOscillator();
+        var gain = ctxA.createGain();
+        var base = 520 + Math.random() * 240;
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(base, now);
+        osc.frequency.exponentialRampToValueAtTime(base * 1.85, now + 0.08);
+        osc.frequency.exponentialRampToValueAtTime(base * 0.72, now + 0.22);
+
+        osc2.type = 'sine';
+        osc2.frequency.setValueAtTime(base * 1.5, now + 0.02);
+        osc2.frequency.exponentialRampToValueAtTime(base * 2.4, now + 0.16);
+
+        var peak = Math.min(0.14, 0.06 + (intensity || 1) * 0.03);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(peak, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.24);
+
+        osc.connect(gain);
+        osc2.connect(gain);
+        gain.connect(ctxA.destination);
+        osc.start(now);
+        osc2.start(now + 0.015);
+        osc.stop(now + 0.25);
+        osc2.stop(now + 0.25);
+      }
+
+      function playPopSound() {
+        var ctxA = ensureAudio();
+        if (!ctxA) return;
+        var now = ctxA.currentTime;
+        var osc = ctxA.createOscillator();
+        var gain = ctxA.createGain();
+        osc.type = 'sine';
+        var f = 660 + Math.random() * 280;
+        osc.frequency.setValueAtTime(f, now);
+        osc.frequency.exponentialRampToValueAtTime(f * 1.45, now + 0.07);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.055, now + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.1);
+        osc.connect(gain);
+        gain.connect(ctxA.destination);
+        osc.start(now);
+        osc.stop(now + 0.11);
+      }
+
+      btnSound.addEventListener('click', function () {
+        soundMuted = !soundMuted;
+        btnSound.dataset.muted = soundMuted ? '1' : '0';
+        btnSound.setAttribute('aria-pressed', soundMuted ? 'false' : 'true');
+        btnSound.textContent = soundMuted ? '🔇 已静音' : '🔊 音效开';
+      });
+
+      // 加载贴图
+      var loadedCount = 0;
+      var ready = false;
+      TYPES.forEach(function (t) {
+        var img = new Image();
+        img.decoding = 'async';
+        img.onload = function () {
+          t.img = img;
+          t.aspect = img.naturalWidth / img.naturalHeight;
+          loadedCount++;
+          if (loadedCount === TYPES.length && !ready) {
+            ready = true;
+            bootScene();
+          }
+        };
+        img.onerror = function () {
+          loadedCount++;
+          if (loadedCount === TYPES.length && !ready) {
+            ready = true;
+            bootScene();
+          }
+        };
+        img.src = t.src;
+      });
+
+      function pickType(biasFumo) {
+        if (biasFumo) {
+          return Math.random() < 0.56 ? TYPES[0] : TYPES[1];
+        }
+        var r = Math.random() * totalWeight;
+        for (var i = 0; i < TYPES.length; i++) {
+          r -= TYPES[i].weight;
+          if (r <= 0) return TYPES[i];
+        }
+        return TYPES[0];
+      }
+
+      function initSnow() {
+        snowMotes.length = 0;
+        var count = W < 640 ? 32 : 58;
+        for (var i = 0; i < count; i++) {
+          snowMotes.push({
+            x: Math.random() * W,
+            y: Math.random() * H,
+            r: 0.8 + Math.random() * 2.1,
+            vy: 14 + Math.random() * 26,
+            vx: -10 + Math.random() * 20,
+            alpha: 0.14 + Math.random() * 0.34,
+            phase: Math.random() * Math.PI * 2
+          });
+        }
+      }
+
+      function resize() {
+        W = window.innerWidth;
+        H = window.innerHeight;
+        DPR = Math.min(window.devicePixelRatio || 1, 2);
+        MAX_ITEMS = W < 640 ? 96 : 150;
+        statMax.textContent = String(MAX_ITEMS);
+        canvas.width = Math.round(W * DPR);
+        canvas.height = Math.round(H * DPR);
+        initSnow();
+        // 把超出边界的物体拉回
+        for (var i = 0; i < bodies.length; i++) {
+          var b = bodies[i];
+          b.x = Math.max(b.boundR, Math.min(W - b.boundR, b.x));
+          if (b.y > H - b.boundR) b.y = H - b.boundR;
+        }
+      }
+      window.addEventListener('resize', resize);
+
+      function spawnBody(opts) {
+        var type = opts.type || pickType(false);
+        if (!type.img) return null;
+
+        // 当超出上限时，淘汰最老的非拖拽物体并化作冰晶消散
+        while (bodies.length >= MAX_ITEMS) {
+          var evictIdx = -1;
+          for (var k = 0; k < bodies.length; k++) {
+            if (drag.body !== bodies[k]) { evictIdx = k; break; }
+          }
+          if (evictIdx === -1) break;
+          var old = bodies.splice(evictIdx, 1)[0];
+          emitParticles(old.x, old.y, 5, '#8ee0ff', 140);
+        }
+
+        var rawSize = opts.exactScale !== undefined
+          ? opts.exactScale
+          : (0.86 + Math.random() * 0.32) * (opts.scale || 1);
+        var scaleFactor = (W < 640 ? 0.78 : 1) * rawSize;
+        var baseH = type.baseH * scaleFactor;
+        var baseW = baseH * type.aspect;
+        var baseSpheres = type.spheres.map(function (s) {
+          return { oy: s.oy * baseH, r: s.r * baseH };
+        });
+        var maxR = 0;
+        for (var i = 0; i < baseSpheres.length; i++) {
+          var reach = Math.abs(baseSpheres[i].oy) + baseSpheres[i].r;
+          if (reach > maxR) maxR = reach;
+        }
+        var baseMass = type.mass * scaleFactor * scaleFactor;
+        var body = {
+          uid: nextUid++,
+          type: type,
+          x: opts.x,
+          y: opts.y,
+          vx: opts.vx || 0,
+          vy: opts.vy || 0,
+          ang: opts.ang !== undefined ? opts.ang : (Math.random() - 0.5) * 0.85,
+          omega: opts.omega !== undefined ? opts.omega : (Math.random() - 0.5) * 3.2,
+          sizeScale: rawSize,
+          baseW: baseW,
+          baseH: baseH,
+          baseSpheres: baseSpheres,
+          baseBoundR: maxR,
+          baseMass: baseMass,
+          chargeScale: 1,
+          charge: 0,
+          w: baseW,
+          h: baseH,
+          spheres: baseSpheres.map(function (s) { return { oy: s.oy, r: s.r }; }),
+          boundR: maxR,
+          mass: baseMass,
+          invMass: 1 / baseMass,
+          invInertia: 1 / (baseMass * maxR * maxR * 0.55),
+          restitution: type.restitution,
+          pop: opts.pop !== undefined ? opts.pop : 0.35,
+          flip: Math.random() < 0.25 ? -1 : 1
+        };
+        bodies.push(body);
+        updateStats();
+        return body;
+      }
+
+      function applyBodyScale(b, s) {
+        b.chargeScale = s;
+        b.w = b.baseW * s;
+        b.h = b.baseH * s;
+        b.boundR = b.baseBoundR * s;
+        b.mass = b.baseMass * s * s;
+        b.invMass = 1 / b.mass;
+        b.invInertia = 1 / (b.mass * b.boundR * b.boundR * 0.55);
+        for (var i = 0; i < b.baseSpheres.length; i++) {
+          b.spheres[i].oy = b.baseSpheres[i].oy * s;
+          b.spheres[i].r = b.baseSpheres[i].r * s;
+        }
+      }
+
+      function updateStats() {
+        statCount.textContent = String(bodies.length);
+        statBursts.textContent = String(burstCount);
+      }
+
+      function emitParticles(x, y, count, color, maxSpeed) {
+        if (reduceMotion) count = Math.min(count, 4);
+        for (var i = 0; i < count; i++) {
+          var a = Math.random() * Math.PI * 2;
+          var sp = 60 + Math.random() * (maxSpeed || 320);
+          particles.push({
+            x: x,
+            y: y,
+            vx: Math.cos(a) * sp,
+            vy: Math.sin(a) * sp - 80,
+            r: 2 + Math.random() * 4.2,
+            life: 0,
+            maxLife: 0.38 + Math.random() * 0.42,
+            color: color || (Math.random() < 0.55 ? '#8ee4ff' : '#ffffff'),
+            diamond: Math.random() < 0.55,
+            rot: Math.random() * Math.PI
+          });
+        }
+      }
+
+      function emitRing(x, y, maxR) {
+        rings.push({
+          x: x,
+          y: y,
+          r: 12,
+          maxR: maxR || 150,
+          life: 0,
+          maxLife: 0.36
+        });
+      }
+
+      function emitNineText(x, y) {
+        var labels = ['⑨!', '❄', 'Fumo!', '最强!'];
+        floatTexts.push({
+          x: x,
+          y: y - 16,
+          vy: -75 - Math.random() * 40,
+          text: labels[Math.floor(Math.random() * labels.length)],
+          life: 0,
+          maxLife: 0.72
+        });
+      }
+
+      function applyRadialBlast(cx, cy, blastR, maxImpulse, skipBody) {
+        for (var i = 0; i < bodies.length; i++) {
+          var b = bodies[i];
+          if (b === skipBody) continue;
+          var dx = b.x - cx;
+          var dy = b.y - cy;
+          var dist = Math.hypot(dx, dy);
+          if (dist < blastR && dist > 1) {
+            var falloff = 1 - dist / blastR;
+            var impulse = (maxImpulse + Math.random() * 180) * falloff * falloff;
+            b.vx += (dx / dist) * impulse;
+            b.vy += (dy / dist) * impulse - 240 * falloff;
+            b.omega += (dx >= 0 ? 1 : -1) * 9 * falloff;
+          }
+        }
+      }
+
+      // 短暂点击：原元素保留弹跳，生成较小的增殖元素
+      function triggerShortBurst(target) {
+        burstCount++;
+        var cx = target.x;
+        var cy = target.y;
+
+        target.vy = Math.min(target.vy, 0) - (320 + Math.random() * 180);
+        target.vx += (Math.random() - 0.5) * 260;
+        target.omega += (Math.random() - 0.5) * 11;
+        target.pop = 1.0;
+
+        applyRadialBlast(cx, cy, W < 640 ? 180 : 240, 380, target);
+
+        var spawnN = W < 640 ? 3 : 4;
+        for (var j = 0; j < spawnN; j++) {
+          var angle = -Math.PI * 0.92 + (j / Math.max(1, spawnN - 1)) * Math.PI * 0.84 + (Math.random() - 0.5) * 0.25;
+          var speed = 280 + Math.random() * 260;
+          var miniScale = 0.48 + Math.random() * 0.20;
+          spawnBody({
+            type: pickType(j < 2),
+            x: Math.max(36, Math.min(W - 36, cx + Math.cos(angle) * 22)),
+            y: Math.min(H - 36, cy + Math.sin(angle) * 18),
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed - 100,
+            omega: (Math.random() - 0.5) * 12,
+            exactScale: miniScale,
+            pop: 0.9
+          });
+        }
+
+        emitRing(cx, cy, 130);
+        emitParticles(cx, cy, 14, null, 340);
+        if (Math.random() < 0.5) emitNineText(cx, cy);
+        playBurstSound(0.85);
+        updateStats();
+      }
+
+      // 长按膨胀爆炸：原元素消散分裂为数个大小不一的元素
+      function explodeOriginalBody(target, power) {
+        burstCount++;
+        var cx = target.x;
+        var cy = target.y;
+        var pwr = power || 1;
+
+        var idx = bodies.indexOf(target);
+        if (idx !== -1) bodies.splice(idx, 1);
+
+        applyRadialBlast(cx, cy, (W < 640 ? 280 : 380) * (0.75 + 0.25 * pwr), 720 * pwr, null);
+
+        // 明确生成大小不一的碎片组合（迷你 / 标准 / 巨型混搭）
+        var scalePool = W < 640
+          ? [0.46, 0.62, 0.88, 1.15, 1.32]
+          : [0.44, 0.56, 0.74, 0.96, 1.16, 1.36];
+        // 打乱顺序让各位置大小随机分布
+        for (var s = scalePool.length - 1; s > 0; s--) {
+          var rIdx = Math.floor(Math.random() * (s + 1));
+          var tmp = scalePool[s];
+          scalePool[s] = scalePool[rIdx];
+          scalePool[rIdx] = tmp;
+        }
+        var spawnN = pwr >= 0.85 ? scalePool.length : Math.max(4, scalePool.length - 1);
+
+        for (var j = 0; j < spawnN; j++) {
+          var angle = (j / spawnN) * Math.PI * 2 + (Math.random() - 0.5) * 0.35;
+          var speed = 360 + Math.random() * 380 * pwr;
+          var sVal = scalePool[j] * (0.92 + Math.random() * 0.16);
+          spawnBody({
+            type: pickType(j < Math.ceil(spawnN / 2)),
+            x: Math.max(42, Math.min(W - 42, cx + Math.cos(angle) * 28)),
+            y: Math.min(H - 42, cy + Math.sin(angle) * 28),
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed - 220,
+            omega: (Math.random() - 0.5) * 16,
+            exactScale: sVal,
+            pop: 1.0
+          });
+        }
+
+        emitRing(cx, cy, 260 * pwr);
+        emitParticles(cx, cy, 32, null, 560);
+        floatTexts.push({
+          x: cx,
+          y: cy - 22,
+          vy: -95,
+          text: '⑨ 大爆裂!',
+          life: 0,
+          maxLife: 0.88
+        });
+        playBurstSound(1.65);
+        updateStats();
+      }
+
+      // 中心大引爆（类似按钮一键狂暴）
+      function centerBigBang() {
+        burstCount++;
+        var cx = W * 0.5;
+        var cy = H * 0.68;
+
+        for (var i = 0; i < bodies.length; i++) {
+          var b = bodies[i];
+          var dx = b.x - cx;
+          var dy = b.y - cy;
+          var dist = Math.max(24, Math.hypot(dx, dy));
+          var force = Math.max(240, 860 - dist * 0.85);
+          b.vx += (dx / dist) * force + (Math.random() - 0.5) * 180;
+          b.vy += (dy / dist) * force - 460 - Math.random() * 180;
+          b.omega += (Math.random() - 0.5) * 16;
+          b.pop = 0.7;
+        }
+
+        var addN = W < 640 ? 7 : 11;
+        for (var j = 0; j < addN; j++) {
+          var a = -Math.PI + (j / Math.max(1, addN - 1)) * Math.PI + (Math.random() - 0.5) * 0.2;
+          var sp = 380 + Math.random() * 440;
+          spawnBody({
+            type: pickType(j % 2 === 0),
+            x: cx + (Math.random() - 0.5) * 60,
+            y: cy + (Math.random() - 0.5) * 40,
+            vx: Math.cos(a) * sp,
+            vy: Math.sin(a) * sp - 240,
+            omega: (Math.random() - 0.5) * 14,
+            pop: 1.0
+          });
+        }
+
+        emitRing(cx, cy, 320);
+        emitParticles(cx, cy, 34, null, 580);
+        emitNineText(cx, cy);
+        playBurstSound(1.6);
+        updateStats();
+      }
+
+      function dropWave(count, fromClickX, fromClickY, ensureAll) {
+        for (var i = 0; i < count; i++) {
+          var sx = fromClickX !== undefined
+            ? Math.max(50, Math.min(W - 50, fromClickX + (Math.random() - 0.5) * 260))
+            : 60 + Math.random() * Math.max(40, W - 120);
+          var sy = fromClickY !== undefined
+            ? fromClickY - 20 - i * 40
+            : -60 - i * 46 - Math.random() * 80;
+          var chosen = (ensureAll && i < TYPES.length) ? TYPES[i] : pickType(i % 4 === 0);
+          spawnBody({
+            type: chosen,
+            x: sx,
+            y: sy,
+            vx: (Math.random() - 0.5) * 160,
+            vy: 80 + Math.random() * 140,
+            omega: (Math.random() - 0.5) * 4.5,
+            pop: 0.45
+          });
+        }
+      }
+
+      function bootScene() {
+        resize();
+        bodies.length = 0;
+        burstCount = 0;
+        var initial = W < 640 ? 11 : 16;
+        dropWave(initial, undefined, undefined, true);
+        updateStats();
+      }
+
+      btnRain.addEventListener('click', function () {
+        dropWave(W < 640 ? 10 : 16);
+        playPopSound();
+      });
+      btnBoom.addEventListener('click', centerBigBang);
+      btnClear.addEventListener('click', function () {
+        for (var i = 0; i < bodies.length; i++) {
+          emitParticles(bodies[i].x, bodies[i].y, 3, '#a8e8ff', 180);
+        }
+        bodies.length = 0;
+        burstCount = 0;
+        dropWave(W < 640 ? 8 : 12);
+        playPopSound();
+        updateStats();
+      });
+
+      // 命中检测（按绘制顺序从后往前找最上层的物体）
+      function hitTest(px, py) {
+        for (var i = bodies.length - 1; i >= 0; i--) {
+          var b = bodies[i];
+          var sin = Math.sin(b.ang), cos = Math.cos(b.ang);
+          for (var s = 0; s < b.spheres.length; s++) {
+            var sp = b.spheres[s];
+            var wx = b.x - sp.oy * sin;
+            var wy = b.y + sp.oy * cos;
+            var dx = px - wx, dy = py - wy;
+            if (dx * dx + dy * dy <= (sp.r * 1.12) * (sp.r * 1.12)) {
+              return b;
+            }
+          }
+        }
+        return null;
+      }
+
+      canvas.addEventListener('pointerdown', function (e) {
+        if (e.button !== undefined && e.button !== 0) return;
+        ensureAudio();
+        var px = e.clientX, py = e.clientY;
+        var hit = hitTest(px, py);
+
+        if (hit) {
+          // 把被抓的物体提到最上层
+          var idx = bodies.indexOf(hit);
+          if (idx !== -1) {
+            bodies.splice(idx, 1);
+            bodies.push(hit);
+          }
+          drag.active = true;
+          drag.pointerId = e.pointerId;
+          drag.body = hit;
+          drag.downX = px;
+          drag.downY = py;
+          drag.downTime = performance.now();
+          drag.offX = hit.x - px;
+          drag.offY = hit.y - py;
+          drag.moved = false;
+          drag.exploded = false;
+          drag.samples = [{ x: px, y: py, t: drag.downTime }];
+          hit.vx = 0;
+          hit.vy = 0;
+          hit.omega *= 0.2;
+          canvas.classList.add('dragging');
+          try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+        } else {
+          // 点击空白处：在鼠标位置生成较小的 Fumo/冰元素！
+          var created = spawnBody({
+            type: pickType(Math.random() < 0.6),
+            x: Math.max(40, Math.min(W - 40, px)),
+            y: Math.max(40, Math.min(H - 40, py)),
+            vx: (Math.random() - 0.5) * 200,
+            vy: -140 - Math.random() * 120,
+            omega: (Math.random() - 0.5) * 7,
+            exactScale: 0.52 + Math.random() * 0.20,
+            pop: 1.0
+          });
+          if (created) {
+            emitRing(px, py, 95);
+            emitParticles(px, py, 8, null, 240);
+            playPopSound();
+          }
+        }
+      });
+
+      canvas.addEventListener('pointermove', function (e) {
+        if (!drag.active || e.pointerId !== drag.pointerId || !drag.body) return;
+        var px = e.clientX, py = e.clientY;
+        var b = drag.body;
+        var threshold = b.charge > 0.08 ? 14 : 7;
+        if (!drag.moved && Math.hypot(px - drag.downX, py - drag.downY) > threshold) {
+          drag.moved = true;
+          // 转为拖拽时重置蓄力膨胀
+          if (b.charge > 0) {
+            b.charge = 0;
+            applyBodyScale(b, 1);
+          }
+        }
+        if (!drag.moved) return;
+        var targetX = Math.max(24, Math.min(W - 24, px + drag.offX));
+        var targetY = Math.max(24, Math.min(H - 24, py + drag.offY));
+        b.x = targetX;
+        b.y = targetY;
+
+        var now = performance.now();
+        drag.samples.push({ x: px, y: py, t: now });
+        while (drag.samples.length > 6 && now - drag.samples[0].t > 90) {
+          drag.samples.shift();
+        }
+      });
+
+      function endDrag(e) {
+        if (!drag.active || e.pointerId !== drag.pointerId) return;
+        var b = drag.body;
+        if (b && !drag.exploded) {
+          if (!drag.moved) {
+            var chargeP = b.charge || 0;
+            if (chargeP >= 0.45) {
+              // 长按蓄力达一定程度松手 => 原元素变大小不一的新元素爆裂！
+              explodeOriginalBody(b, 0.72 + 0.28 * chargeP);
+            } else {
+              // 短暂点击 => 还原尺寸并生成较小元素
+              b.charge = 0;
+              applyBodyScale(b, 1);
+              triggerShortBurst(b);
+            }
+          } else if (drag.samples.length >= 2) {
+            // 甩飞释放：按最近窗口速度赋值
+            b.charge = 0;
+            applyBodyScale(b, 1);
+            var first = drag.samples[0];
+            var last = drag.samples[drag.samples.length - 1];
+            var dt = Math.max(0.012, (last.t - first.t) / 1000);
+            var vx = (last.x - first.x) / dt;
+            var vy = (last.y - first.y) / dt;
+            var maxSpd = 1900;
+            var spd = Math.hypot(vx, vy);
+            if (spd > maxSpd) {
+              vx = (vx / spd) * maxSpd;
+              vy = (vy / spd) * maxSpd;
+            }
+            b.vx = vx;
+            b.vy = vy;
+            b.omega = Math.max(-14, Math.min(14, vx * 0.008));
+          }
+        }
+        drag.active = false;
+        drag.pointerId = null;
+        drag.body = null;
+        drag.exploded = false;
+        canvas.classList.remove('dragging');
+        try { canvas.releasePointerCapture(e.pointerId); } catch (err) {}
+      }
+
+      canvas.addEventListener('pointerup', endDrag);
+      canvas.addEventListener('pointercancel', endDrag);
+
+      // 双球刚体碰撞解算
+      function resolvePair(a, b) {
+        // 快速 AABB 粗筛
+        var maxDist = a.boundR + b.boundR;
+        var dx0 = b.x - a.x, dy0 = b.y - a.y;
+        if (dx0 * dx0 + dy0 * dy0 > maxDist * maxDist) return;
+
+        var sinA = Math.sin(a.ang), cosA = Math.cos(a.ang);
+        var sinB = Math.sin(b.ang), cosB = Math.cos(b.ang);
+
+        for (var i = 0; i < a.spheres.length; i++) {
+          var sa = a.spheres[i];
+          var ax = a.x - sa.oy * sinA;
+          var ay = a.y + sa.oy * cosA;
+
+          for (var j = 0; j < b.spheres.length; j++) {
+            var sb = b.spheres[j];
+            var bx = b.x - sb.oy * sinB;
+            var by = b.y + sb.oy * cosB;
+
+            var dx = bx - ax;
+            var dy = by - ay;
+            var minD = sa.r + sb.r;
+            var d2 = dx * dx + dy * dy;
+            if (d2 >= minD * minD) continue;
+
+            var d = Math.sqrt(d2);
+            var nx, ny;
+            if (d > 0.0001) {
+              nx = dx / d;
+              ny = dy / d;
+            } else {
+              nx = 0;
+              ny = -1;
+            }
+            var pen = minD - d;
+
+            var invMassA = (drag.active && drag.body === a) ? 0 : a.invMass;
+            var invMassB = (drag.active && drag.body === b) ? 0 : b.invMass;
+            var invMassSum = invMassA + invMassB;
+            if (invMassSum === 0) continue;
+
+            // 位置修正（允许 0.5px 容差，避免堆叠抖动）
+            var corr = Math.max(0, pen - 0.5) * 0.72 / invMassSum;
+            a.x -= nx * corr * invMassA;
+            a.y -= ny * corr * invMassA;
+            b.x += nx * corr * invMassB;
+            b.y += ny * corr * invMassB;
+
+            // 相对速度（含旋转线速度）
+            var cpx = ax + nx * (sa.r - pen * 0.5);
+            var cpy = ay + ny * (sa.r - pen * 0.5);
+            var rax = cpx - a.x, ray = cpy - a.y;
+            var rbx = cpx - b.x, rby = cpy - b.y;
+
+            var vax = a.vx - a.omega * ray;
+            var vay = a.vy + a.omega * rax;
+            var vbx = b.vx - b.omega * rby;
+            var vby = b.vy + b.omega * rbx;
+
+            var rvx = vbx - vax;
+            var rvy = vby - vay;
+            var velAlongN = rvx * nx + rvy * ny;
+            if (velAlongN > 0) continue;
+
+            var e = Math.abs(velAlongN) < 42 ? 0 : Math.min(a.restitution, b.restitution);
+            var raCrossN = rax * ny - ray * nx;
+            var rbCrossN = rbx * ny - rby * nx;
+            var invInA = (drag.active && drag.body === a) ? 0 : a.invInertia;
+            var invInB = (drag.active && drag.body === b) ? 0 : b.invInertia;
+
+            var denom = invMassSum + raCrossN * raCrossN * invInA + rbCrossN * rbCrossN * invInB;
+            var jn = -(1 + e) * velAlongN / denom;
+
+            var ix = jn * nx, iy = jn * ny;
+            a.vx -= ix * invMassA;
+            a.vy -= iy * invMassA;
+            a.omega -= raCrossN * jn * invInA;
+
+            b.vx += ix * invMassB;
+            b.vy += iy * invMassB;
+            b.omega += rbCrossN * jn * invInB;
+
+            // 切向摩擦（产生自然翻滚）
+            var tx = rvx - velAlongN * nx;
+            var ty = rvy - velAlongN * ny;
+            var tLen = Math.hypot(tx, ty);
+            if (tLen > 0.001) {
+              tx /= tLen;
+              ty /= tLen;
+              var raCrossT = rax * ty - ray * tx;
+              var rbCrossT = rbx * ty - rby * tx;
+              var denomT = invMassSum + raCrossT * raCrossT * invInA + rbCrossT * rbCrossT * invInB;
+              var jt = -(rvx * tx + rvy * ty) / denomT;
+              var mu = 0.28;
+              if (Math.abs(jt) > jn * mu) jt = (jt > 0 ? 1 : -1) * jn * mu;
+              a.vx -= tx * jt * invMassA;
+              a.vy -= ty * jt * invMassA;
+              a.omega -= raCrossT * jt * invInA;
+              b.vx += tx * jt * invMassB;
+              b.vy += ty * jt * invMassB;
+              b.omega += rbCrossT * jt * invInB;
+            }
+          }
+        }
+      }
+
+      // 空间哈希加速碰撞查询
+      var grid = new Map();
+      var checkedPairs = new Set();
+
+      function stepPhysics(dt) {
+        var subDt = dt / SUBSTEPS;
+
+        for (var step = 0; step < SUBSTEPS; step++) {
+          for (var i = 0; i < bodies.length; i++) {
+            var b = bodies[i];
+            if (drag.active && drag.body === b) continue;
+
+            b.vy += GRAVITY * subDt;
+            b.vx *= Math.pow(AIR_DAMP, subDt * 60);
+            b.vy *= Math.pow(AIR_DAMP, subDt * 60);
+            b.omega *= Math.pow(ANG_DAMP, subDt * 60);
+
+            b.x += b.vx * subDt;
+            b.y += b.vy * subDt;
+            b.ang += b.omega * subDt;
+
+            // 轻微趋向直立的微弱阻尼回正感？不，让它们自由翻滚更像 Gemini 堆！
+          }
+
+          // 空间哈希网格建表
+          grid.clear();
+          for (var i2 = 0; i2 < bodies.length; i2++) {
+            var bo = bodies[i2];
+            var minCx = Math.floor((bo.x - bo.boundR) / CELL_SIZE);
+            var maxCx = Math.floor((bo.x + bo.boundR) / CELL_SIZE);
+            var minCy = Math.floor((bo.y - bo.boundR) / CELL_SIZE);
+            var maxCy = Math.floor((bo.y + bo.boundR) / CELL_SIZE);
+            for (var cx = minCx; cx <= maxCx; cx++) {
+              for (var cy = minCy; cy <= maxCy; cy++) {
+                var key = (cx + 1000) * 4096 + (cy + 1000);
+                var bucket = grid.get(key);
+                if (!bucket) {
+                  bucket = [];
+                  grid.set(key, bucket);
+                }
+                bucket.push(i2);
+              }
+            }
+          }
+
+          checkedPairs.clear();
+          grid.forEach(function (bucket) {
+            var len = bucket.length;
+            if (len < 2) return;
+            for (var p = 0; p < len; p++) {
+              var ia = bucket[p];
+              for (var q = p + 1; q < len; q++) {
+                var ib = bucket[q];
+                var aIdx = ia < ib ? ia : ib;
+                var bIdx = ia < ib ? ib : ia;
+                var pk = aIdx * 1024 + bIdx;
+                if (checkedPairs.has(pk)) continue;
+                checkedPairs.add(pk);
+                resolvePair(bodies[aIdx], bodies[bIdx]);
+              }
+            }
+          });
+
+          // 边界碰撞（地面 + 左右墙；顶部开放让高空爆炸飞起后落回）
+          for (var k = 0; k < bodies.length; k++) {
+            var bd = bodies[k];
+            if (drag.active && drag.body === bd) continue;
+
+            var sin = Math.sin(bd.ang), cos = Math.cos(bd.ang);
+            for (var s = 0; s < bd.spheres.length; s++) {
+              var sp = bd.spheres[s];
+              var wx = bd.x - sp.oy * sin;
+              var wy = bd.y + sp.oy * cos;
+              var rx = wx - bd.x;
+              var ry = wy - bd.y;
+
+              // 地面
+              if (wy + sp.r > H) {
+                var pen = wy + sp.r - H;
+                bd.y -= pen;
+                var vyContact = bd.vy + bd.omega * rx;
+                if (vyContact > 0) {
+                  var e = vyContact < 45 ? 0 : bd.restitution;
+                  var j = -(1 + e) * vyContact / (bd.invMass + rx * rx * bd.invInertia);
+                  bd.vy += j * bd.invMass;
+                  bd.omega += rx * j * bd.invInertia;
+                  // 地面摩擦
+                  var vxContact = bd.vx - bd.omega * ry;
+                  bd.vx -= vxContact * Math.min(0.45, 14 * subDt);
+                  bd.omega *= 0.94;
+                }
+                if (Math.abs(bd.vy) < 12 && Math.abs(bd.vx) < 12 && Math.abs(bd.omega) < 0.25) {
+                  bd.vy *= 0.6;
+                  bd.vx *= 0.85;
+                  bd.omega *= 0.7;
+                }
+              }
+
+              // 左墙
+              if (wx - sp.r < 0) {
+                bd.x += (sp.r - wx);
+                if (bd.vx < 0) {
+                  bd.vx = -bd.vx * bd.restitution;
+                  bd.omega += bd.vy * 0.002;
+                }
+              }
+
+              // 右墙
+              if (wx + sp.r > W) {
+                bd.x -= (wx + sp.r - W);
+                if (bd.vx > 0) {
+                  bd.vx = -bd.vx * bd.restitution;
+                  bd.omega -= bd.vy * 0.002;
+                }
+              }
+            }
+          }
+        }
+      }
+
+      function render(dt) {
+        ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+        ctx.clearRect(0, 0, W, H);
+
+        // 1. 飘雪星尘
+        if (!reduceMotion) {
+          for (var i = 0; i < snowMotes.length; i++) {
+            var m = snowMotes[i];
+            m.phase += dt * 1.4;
+            m.x += (m.vx + Math.sin(m.phase) * 10) * dt;
+            m.y += m.vy * dt;
+            if (m.y > H + 6) { m.y = -6; m.x = Math.random() * W; }
+            if (m.x < -6) m.x = W + 6;
+            if (m.x > W + 6) m.x = -6;
+            ctx.fillStyle = 'rgba(186, 232, 255, ' + m.alpha.toFixed(2) + ')';
+            ctx.beginPath();
+            ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        // 2. 冲击波圆环
+        for (var r = rings.length - 1; r >= 0; r--) {
+          var rg = rings[r];
+          rg.life += dt;
+          if (rg.life >= rg.maxLife) { rings.splice(r, 1); continue; }
+          var p = rg.life / rg.maxLife;
+          var ease = 1 - Math.pow(1 - p, 3);
+          var rad = 12 + (rg.maxR - 12) * ease;
+          ctx.strokeStyle = 'rgba(125, 224, 255, ' + ((1 - p) * 0.72).toFixed(3) + ')';
+          ctx.lineWidth = Math.max(1, 5 * (1 - p));
+          ctx.beginPath();
+          ctx.arc(rg.x, rg.y, rad, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        // 3. 所有 Cirno Fumo 与冰晶物体
+        var nowMs = performance.now();
+        for (var k = 0; k < bodies.length; k++) {
+          var b = bodies[k];
+          if (b.pop > 0) b.pop = Math.max(0, b.pop - dt * 4.2);
+
+          // 弹性果冻缩放
+          var sx = 1 + Math.sin(b.pop * Math.PI * 1.5) * 0.24 * b.pop;
+          var sy = 1 - Math.sin(b.pop * Math.PI * 1.5) * 0.18 * b.pop;
+          var isHeld = drag.active && drag.body === b;
+          var jx = 0, jy = 0;
+          if (isHeld && drag.moved) {
+            sx *= 1.08;
+            sy *= 1.08;
+          } else if (isHeld && b.charge > 0 && !reduceMotion) {
+            var shake = b.charge * b.charge * 5.5;
+            jx = Math.sin(nowMs * 0.095) * shake;
+            jy = Math.cos(nowMs * 0.115) * shake;
+          }
+
+          if (b.charge > 0.05) {
+            ctx.save();
+            var glowR = b.boundR * (1.06 + 0.14 * b.charge);
+            ctx.strokeStyle = 'rgba(132, 226, 255, ' + (0.25 + 0.65 * b.charge).toFixed(2) + ')';
+            ctx.lineWidth = 2 + 3 * b.charge;
+            ctx.beginPath();
+            ctx.arc(b.x + jx, b.y + jy, glowR, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * b.charge);
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          ctx.save();
+          ctx.translate(b.x + jx, b.y + jy);
+          ctx.rotate(b.ang);
+          ctx.scale(sx * b.flip, sy);
+
+          if (isHeld) {
+            ctx.shadowColor = b.charge > 0
+              ? 'rgba(120, 228, 255, ' + (0.45 + 0.45 * b.charge).toFixed(2) + ')'
+              : 'rgba(103, 212, 255, 0.45)';
+            ctx.shadowBlur = 22 + 20 * b.charge;
+          } else {
+            ctx.shadowColor = 'rgba(0, 0, 0, 0.42)';
+            ctx.shadowBlur = 12;
+            ctx.shadowOffsetY = 6;
+          }
+
+          ctx.drawImage(b.type.img, -b.w * 0.5, -b.h * 0.5, b.w, b.h);
+          ctx.restore();
+        }
+
+        // 4. 冰晶碎片粒子
+        for (var pt = particles.length - 1; pt >= 0; pt--) {
+          var pr = particles[pt];
+          pr.life += dt;
+          if (pr.life >= pr.maxLife) { particles.splice(pt, 1); continue; }
+          pr.vy += 420 * dt;
+          pr.x += pr.vx * dt;
+          pr.y += pr.vy * dt;
+          pr.rot += 6 * dt;
+          var alpha = 1 - pr.life / pr.maxLife;
+          ctx.save();
+          ctx.translate(pr.x, pr.y);
+          ctx.rotate(pr.rot);
+          ctx.globalAlpha = alpha;
+          ctx.fillStyle = pr.color;
+          if (pr.diamond) {
+            ctx.beginPath();
+            ctx.moveTo(0, -pr.r * 1.3);
+            ctx.lineTo(pr.r * 0.9, 0);
+            ctx.lineTo(0, pr.r * 1.3);
+            ctx.lineTo(-pr.r * 0.9, 0);
+            ctx.closePath();
+            ctx.fill();
+          } else {
+            ctx.beginPath();
+            ctx.arc(0, 0, pr.r, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+
+        // 5. 飘字提示（⑨!）
+        if (floatTexts.length) {
+          ctx.font = FONT_UI;
+          ctx.textAlign = 'center';
+        }
+        for (var ft = floatTexts.length - 1; ft >= 0; ft--) {
+          var f = floatTexts[ft];
+          f.life += dt;
+          if (f.life >= f.maxLife) { floatTexts.splice(ft, 1); continue; }
+          f.y += f.vy * dt;
+          f.vy *= 0.95;
+          var fa = 1 - Math.pow(f.life / f.maxLife, 1.8);
+          ctx.save();
+          ctx.globalAlpha = fa;
+          ctx.fillStyle = '#9be7ff';
+          ctx.shadowColor = 'rgba(0,0,0,0.8)';
+          ctx.shadowBlur = 8;
+          ctx.fillText(f.text, f.x, f.y);
+          ctx.restore();
+        }
+      }
+
+      var lastTs = performance.now();
+      var paused = false;
+
+      document.addEventListener('visibilitychange', function () {
+        paused = document.hidden;
+        if (!paused) lastTs = performance.now();
+      });
+
+      function updateHoldCharge(now) {
+        if (!drag.active || !drag.body || drag.moved || drag.exploded) return;
+        var b = drag.body;
+        var elapsed = now - drag.downTime;
+        if (elapsed <= HOLD_GRACE_MS) return;
+
+        var p = Math.min(1, (elapsed - HOLD_GRACE_MS) / (HOLD_EXPLODE_MS - HOLD_GRACE_MS));
+        var smooth = p * p * (3 - 2 * p);
+        b.charge = p;
+        applyBodyScale(b, 1 + 0.92 * smooth);
+
+        // 膨胀时向上/向内微抬，避免压穿底部或左右边界
+        if (b.y + b.boundR > H) b.y = Math.max(b.boundR, H - b.boundR);
+        if (b.x - b.boundR < 0) b.x = b.boundR;
+        if (b.x + b.boundR > W) b.x = W - b.boundR;
+
+        if (p >= 1) {
+          drag.exploded = true;
+          drag.active = false;
+          drag.body = null;
+          canvas.classList.remove('dragging');
+          try { canvas.releasePointerCapture(drag.pointerId); } catch (err) {}
+          drag.pointerId = null;
+          explodeOriginalBody(b, 1.0);
+        }
+      }
+
+      function tick(ts) {
+        requestAnimationFrame(tick);
+        if (paused || !ready) return;
+        var dt = Math.min(0.033, Math.max(0.001, (ts - lastTs) / 1000));
+        lastTs = ts;
+        updateHoldCharge(performance.now());
+        stepPhysics(dt);
+        render(dt);
+      }
+
+      // 暴露轻量调试接口便于自动化物理验证
+      window.__cirnoSandbox = {
+        getCount: function () { return bodies.length; },
+        getBurstCount: function () { return burstCount; },
+        getMaxItems: function () { return MAX_ITEMS; },
+        getBodies: function () {
+          return bodies.map(function (b) {
+            return {
+              uid: b.uid,
+              id: b.type.id,
+              x: b.x,
+              y: b.y,
+              vx: b.vx,
+              vy: b.vy,
+              ang: b.ang,
+              r: b.boundR,
+              w: b.w,
+              h: b.h,
+              sizeScale: b.sizeScale,
+              charge: b.charge
+            };
+          });
+        },
+        clickBodyIndex: function (idx) {
+          if (bodies[idx]) triggerShortBurst(bodies[idx]);
+        }
+      };
+
+      resize();
+      requestAnimationFrame(tick);
+    })();
+  </script>
+</body>
+
+</html>
