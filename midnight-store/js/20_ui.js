@@ -175,7 +175,7 @@ DE.ui.renderSide = function () {
          '</div>';
   });
 
-  h += '<div class="sec-h">想法 · 内化一条等于接受一种看世界的方式</div>';
+  h += '<div class="sec-h">想法</div>';
   DE.THOUGHTS.forEach(function (th) {
     var on = s.thoughts.indexOf(th.id) >= 0;
     var full = (s.thoughts.length >= s.slots);
@@ -196,7 +196,7 @@ DE.ui.renderSide = function () {
   h += '<div class="log-i pas" style="margin-top:8px">内化「岌岌可危的世界」期间，红色检定强制失败。</div>';
 
   h += '<div class="sec-h">检定记录</div>';
-  if (!s.log.length) h += '<div class="log-i">尚未进行任何检定。</div>';
+  if (!s.log.length) h += '<div class="log-i">还没有检定记录。</div>';
   s.log.forEach(function (it) {
     var cls = it.type === 'ok' ? 'ok' : (it.type === 'fail' ? 'fail' : (it.type === 'pas' ? 'pas' : ''));
     h += '<div class="log-i ' + cls + '">' + it.text +
@@ -236,13 +236,13 @@ DE.ui.showRefs = function () {
   });
 
   var h = '<div class="lib-head">文 献</div>';
-  h += '<div class="lib-sub">本局出现过 ' + seen.length + ' 条。' +
-       '「原句」为通行译本，「转述」为语义复述，「虚构」是本原型自拟的</div>';
+  h += '<div class="lib-sub">这次读到了 ' + seen.length + ' 条。' +
+       '下面按原句、转述和虚构分开列。</div>';
 
   var defs = [
-    ['exact',   '原句', '来自真实来源，采通行译本。'],
-    ['para',    '转述', '真实作者，但为语义复述而非原句译文。'],
-    ['fiction', '虚构', '原型自拟的世界内文献，不对应任何真实著作。']
+    ['exact',   '原句', '引自通行译本。'],
+    ['para',    '转述', '只转述原意，没照抄译文。'],
+    ['fiction', '虚构', '这些书只在故事里有。']
   ];
   defs.forEach(function (d) {
     var list = groups[d[0]];
@@ -272,12 +272,12 @@ DE.ui.showRefs = function () {
 /* ---------------- 中栏：创建 ---------------- */
 DE.ui.showCreate = function () {
   var s = DE.state, h = '';
-  h += '<div class="node-head">角色创建</div>';
-  h += '<p class="line">你是一个凌晨两点还没睡的人。四个属性共 ' + DE.SETUP.attrPoints + ' 点，每项 1–6；' +
-       '左侧面板里点技能名后的 <b>◆</b> 指定一个「标志性技能」（天生 +1，并抬高它的学习上限）。</p>';
-  h += '<p class="line quote">技能值 = 你在那个方向上「听得见多少」。它不让你变强，它让你看见别的。</p>';
-  h += '<p class="line">规则速记：主动检定 <b>技能 + 修正 + 2d6 ≥ 难度</b>；被动检定 <b>技能 + 修正 + 6 ≥ 难度</b>（不掷骰，达标必然通过）。' +
-       '双 1 必败，双 6 必胜。</p>';
+  h += '<div class="node-head">创建角色</div>';
+  h += '<p class="line">凌晨两点，你还没睡。把 ' + DE.SETUP.attrPoints + ' 点分给四项属性，每项 1 到 6 点。' +
+       '点技能名旁的 <b>◆</b>，选一项标志性技能。它开局多 1 点，学习上限也更高。</p>';
+  h += '<p class="line quote">技能不同，进店后留意到的细节也会不同。</p>';
+  h += '<p class="line">主动检定掷两颗骰子：<b>技能 + 修正 + 2d6 ≥ 难度</b>。被动检定不掷骰，按 <b>技能 + 修正 + 6 ≥ 难度</b> 算。' +
+       '掷出双 1 一定失败，双 6 一定成功。</p>';
 
   h += '<div style="margin-top:22px">';
   DE.ATTRS.forEach(function (a) {
@@ -292,7 +292,7 @@ DE.ui.showCreate = function () {
 
   h += '<button class="choice begin-cta" id="begin">' +
          '走进去' +
-         '<span class="kbd-hint">点击 或 按 Enter · Space</span>' +
+         '<span class="kbd-hint">点击，或按 Enter / 空格</span>' +
        '</button>';
 
   $('stage').innerHTML = h;
@@ -355,7 +355,7 @@ DE.ui.showNode = function (node, choices) {
   if (node.ending) {
     h += '<div class="ending">' + node.ending + '</div>';
     if (node.ending_note) h += '<p class="line quote">' + node.ending_note + '</p>';
-    h += '<button class="choice restart" id="again">再来一次（换一副眼睛）</button>';
+    h += '<button class="choice restart" id="again">重新选技能，再走一遍</button>';
     $('stage').innerHTML = h;
     $('again').onclick = function () { DE.flow.restart(); };
     DE.ui.renderSide();

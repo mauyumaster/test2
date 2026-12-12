@@ -3,7 +3,7 @@
 
 <head>
     <meta charset="UTF-8">
-    <title>8bit风格贪吃蛇（连续蛇身+BGM）</title>
+    <title>8 位贪吃蛇</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <style>
         body {
@@ -98,12 +98,12 @@
 
 <body>
     <div class="container">
-        <h1>贪吃蛇8bit风格</h1>
-        <button id="musicBtn">播放/暂停BGM</button>
-        <div id="score">分数: 0</div>
+        <h1>8 位贪吃蛇</h1>
+        <button id="musicBtn">音乐开关</button>
+        <div id="score">分数：0</div>
         <canvas id="game" width="480" height="480"></canvas>
         <button id="restartBtn" style="display:none;">重新开始</button>
-        <div id="tip">用 <b>方向键</b> 或 <b>WASD</b> 控制移动</div>
+        <div id="tip">用<b>方向键</b>或 <b>WASD</b> 转弯</div>
     </div>
     <script>
         const canvas = document.getElementById("game");
@@ -271,7 +271,7 @@
                 ctx.font = "bold 34px 'Press Start 2P', cursive";
                 ctx.fillStyle = "#ff914d";
                 ctx.textAlign = "center";
-                ctx.fillText("游戏结束!", canvas.width / 2, canvas.height / 2);
+                ctx.fillText("游戏结束", canvas.width / 2, canvas.height / 2);
                 ctx.font = "18px Arial";
                 ctx.fillStyle = "#ffee70";
                 ctx.fillText("分数：" + score, canvas.width / 2, canvas.height / 2 + 33);
@@ -279,7 +279,7 @@
         }
 
         function updateScore() {
-            document.getElementById("score").textContent = "分数: " + score;
+            document.getElementById("score").textContent = "分数：" + score;
         }
 
         // 方向控制，防止反向自杀
@@ -357,10 +357,10 @@
             bgmLoopRequested = !bgmLoopRequested;
             if (bgmLoopRequested) {
                 playBGM();
-                musicBtn.textContent = "暂停BGM";
+                musicBtn.textContent = "暂停音乐";
             } else {
                 stopBGM();
-                musicBtn.textContent = "播放BGM";
+                musicBtn.textContent = "播放音乐";
             }
         }
 

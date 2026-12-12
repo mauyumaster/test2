@@ -5,13 +5,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>bingwenwang · 场景与交互</title>
-  <meta name="description" content="雨夜便利店街角、凌晨两点零七分的便利店、星系数据浏览器 —— 用 Three.js 和原生 JS 手写的静态页面，托管在 GitHub Pages。">
+  <meta name="description" content="同一家便利店，可以在街角看雨，也可以进店和店员聊聊。这里还有一张故宫藏品星图和 Cirno ⑨ 冰爆增殖。">
   <meta name="theme-color" content="#0a0b0f">
   <meta name="color-scheme" content="dark">
 
   <meta property="og:type" content="website">
   <meta property="og:title" content="bingwenwang · 场景与交互">
-  <meta property="og:description" content="雨夜便利店街角、凌晨两点零七分的便利店、星系数据浏览器。手写的静态页面。">
+  <meta property="og:description" content="同一家便利店，可以在街角看雨，也可以进店和店员聊聊。这里还有一张故宫藏品星图和 Cirno ⑨ 冰爆增殖。">
   <meta property="og:url" content="https://bingwenwang.top/">
   <meta property="og:image" content="https://bingwenwang.top/rainy-store/preview.png">
   <meta name="twitter:card" content="summary_large_image">
@@ -777,9 +777,17 @@
     .wlist a:hover b { color: var(--accent); }
     .wlist a:hover span { color: var(--fg-2); }
 
-    /* 只在能悬停、能拖拽的宽屏上才提这件事 */
-    .wide-only { display: none; }
-    @media (min-width: 901px) { .wide-only { display: inline; } }
+    /* 操作提示只跟随当前首页模式显示。 */
+    .orbit-hint, .capsule-hint { display: none; }
+    html[data-home-mode="capsule"] .list-hint { display: none; }
+    html[data-home-mode="capsule"] .capsule-hint { display: inline; }
+    @media (min-width: 901px) and (hover: hover) {
+      html[data-home-mode="orrery"] .orbit-hint { display: inline; }
+      html[data-home-mode="orrery"] .list-hint { display: none; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #capsule-stage .motion-hint, .orbit-hint .motion-hint { display: none; }
+    }
 
     @media (max-width: 640px) {
       .wlist a { gap: 4px; }
@@ -1320,7 +1328,7 @@
       <canvas aria-hidden="true"></canvas>
       <span class="info">
         <span class="shot"><img src="midnight-store/preview.png" width="1258" height="702" alt="便利店店内视角的预览" loading="lazy" decoding="async"></span>
-        <span class="info-b"><b>凌晨两点零七分 · 便利店</b><em>琥珀灯火下的一间店。每件东西都会告诉你它离你有多远。</em></span>
+        <span class="info-b"><b>凌晨两点零七分 · 便利店</b><em>凌晨两点，店里还有个值夜班的人。进去聊聊？</em></span>
       </span>
       <span class="pname">凌晨两点零七分 · 便利店</span>
     </a>
@@ -1328,7 +1336,7 @@
       <canvas aria-hidden="true"></canvas>
       <span class="info">
         <span class="shot"><img src="rainy-store/preview.png" width="1600" height="1000" alt="雨夜街角微缩模型的预览" loading="lazy" decoding="async"></span>
-        <span class="info-b"><b>雨夜便利店街角</b><em>一个能拿在手里转的摆件，雨下不完。</em></span>
+        <span class="info-b"><b>雨夜便利店街角</b><em>转到店门口，看看雨落在屋檐下的样子。</em></span>
       </span>
       <span class="pname">雨夜便利店街角</span>
     </a>
@@ -1336,7 +1344,7 @@
       <canvas aria-hidden="true"></canvas>
       <span class="info">
         <span class="shot"><img src="shots/galaxy.png" width="1418" height="802" alt="星系数据浏览器界面的预览" loading="lazy" decoding="async"></span>
-        <span class="info-b"><b>星系数据浏览器</b><em>九千多个节点组成的星系，可以飞进去。</em></span>
+        <span class="info-b"><b>星系数据浏览器</b><em>每颗星对应一张故宫藏品的照片。</em></span>
       </span>
       <span class="pname">星系数据浏览器</span>
     </a>
@@ -1357,21 +1365,21 @@
   <main id="main">
 
     <!-- ================= 交互舞台 01：3D 实体扭蛋机（Three.js PBR） ================= -->
-    <section id="capsule-stage" aria-label="3D 作品扭蛋机交互台">
-      <canvas id="capsule-canvas" aria-label="3D 扭蛋机 WebGL 画布"></canvas>
+    <section id="capsule-stage" aria-label="作品扭蛋机">
+      <canvas id="capsule-canvas" aria-label="点一颗扭蛋看介绍，也可以往下翻作品清单"></canvas>
       <div id="capsule-labels" aria-hidden="true"></div>
       <div class="cap-upper">
         <div class="cap-intro">
-          <p class="cap-kicker">3D GASHAPON · SERIES 01 · 全5種</p>
-          <h1>雨夜的便利店，和一些能被走进去的场景。</h1>
-          <p class="cap-hint"><b>点扭蛋</b>拆蛋纸 · <b>长按</b>炸蛋补货 · <b>拖拽</b>抛甩 · <b>移动鼠标</b>微视差</p>
+          <p class="cap-kicker">作品扭蛋机 · 共 5 颗</p>
+          <h1>凌晨两点零七分，雨还没停。</h1>
+          <p class="cap-hint">点一颗看介绍。<span class="motion-hint">按住会炸开，拖着松手就能甩出去。</span></p>
         </div>
         <article id="capsule-card" data-open="0" aria-hidden="true" aria-live="polite"></article>
       </div>
-      <div class="cap-hud-bar" aria-label="3D 扭蛋展示仓快捷控制">
-        <button type="button" id="gacha-crank" class="cap-hud-btn is-primary" title="摇晃展示仓并随机抽取一件作品">🎲 摇一摇抽蛋</button>
+      <div class="cap-hud-bar" aria-label="抽扭蛋">
+        <button type="button" id="gacha-crank" class="cap-hud-btn is-primary" title="按顺序抽取扭蛋">抽一颗</button>
         <span class="cap-hud-sep" aria-hidden="true"></span>
-        <span class="cap-hud-tip">点击 / 长按 / 拖拽扭蛋 · 鼠标微视差</span>
+        <span class="cap-hud-tip">一颗扭蛋装一件作品，还有一颗装着早期练习。</span>
       </div>
     </section>
 
@@ -1381,22 +1389,21 @@
 
       <section class="hero wrap">
         <div class="hero-l">
-          <p class="eyebrow mono"><i></i>静态站点 · 手写 HTML / CSS / JS</p>
-          <h1>雨夜的便利店，<br>和一些能被走进去的场景。</h1>
+          <p class="eyebrow mono"><i></i>bingwenwang.top · 个人作品</p>
+          <h1>凌晨两点零七分，<br>雨还没停。</h1>
           <p class="lede">
-            这里放我自己做的 Three.js 场景和小交互。没有框架、没有构建、没有后端 ——
-            每个页面都是一个能直接打开的 HTML 文件。
+            我把雨夜的便利店做了两遍。想看看街角，就转一转模型。想跟店员聊聊，就走进店里。
           </p>
           <div class="cta">
             <a class="btn btn-p" href="#works">看作品</a>
-            <a class="btn" href="cirno/">❄ Cirno ⑨ 冰爆</a>
+            <a class="btn" href="cirno/">Cirno ⑨ 冰爆增殖</a>
             <a class="btn" href="https://github.com/mauyumaster/test2" target="_blank" rel="noopener">源码 ↗</a>
           </div>
         </div>
 
         <dl class="spec">
           <div>
-            <dt>最新作品</dt>
+            <dt>进店看看</dt>
             <dd><a href="midnight-store/">凌晨两点零七分 · 便利店</a></dd>
           </div>
           <div>
@@ -1405,11 +1412,11 @@
           </div>
           <div>
             <dt>作品</dt>
-            <dd>3 件，都能直接打开</dd>
+            <dd>4 件</dd>
           </div>
           <div>
             <dt>更新</dt>
-            <dd>2026.09</dd>
+            <dd>2026.12</dd>
           </div>
         </dl>
       </section>
@@ -1419,27 +1426,33 @@
     <section id="works" class="wrap sect">
       <header class="sect-h rv">
         <h2>作品</h2>
-        <p class="sect-n">三件作品是右侧黑洞旁的三颗星球<span class="wide-only">——悬停看清它，拖着甩出去会改变轨道，点一下进入</span></p>
-        <span class="count">03 件</span>
+        <p class="sect-n"><span class="capsule-hint">不想抽扭蛋？直接选一件吧。</span><span class="orbit-hint">三颗星球分别对应前三件作品。<span class="motion-hint">拖动星球能改变轨道。</span></span><span class="list-hint">点名字打开作品。</span></p>
+        <span class="count">4 件</span>
       </header>
 
       <ul class="wlist">
         <li class="rv">
           <a href="midnight-store/">
             <b>凌晨两点零七分 · 便利店</b>
-            <span>可以走进去的深夜便利店。WASD 走动，点东西看它离你有多远。手机横屏同样能走。</span>
+            <span>收银台后面还有人。点地面走过去，跟店员聊几句。用手机的话，横过来玩。</span>
           </a>
         </li>
         <li class="rv" style="--d:70ms">
           <a href="rainy-store/">
             <b>雨夜便利店街角</b>
-            <span>三渲二风格的微缩街角摆件，拖拽旋转、滚动缩放，从任意角度看这场下不完的雨。</span>
+            <span>拖动模型，绕着便利店看一圈。用滚轮拉近，隔着玻璃也能看见货架。</span>
           </a>
         </li>
         <li class="rv" style="--d:140ms">
           <a href="web/indexdemo.html">
             <b>星系数据浏览器</b>
-            <span>九千多个节点组成的星空，左键旋转、滚轮缩放，粒子按属性着色。</span>
+            <span>我把九千多张故宫藏品照片排成了一张星图。随机挑一颗星，看看它对应的是哪件器物。</span>
+          </a>
+        </li>
+        <li class="rv" style="--d:210ms">
+          <a href="cirno/">
+            <b>Cirno ⑨ 冰爆增殖</b>
+            <span>点一下琪露诺，多出几只小的。按住不放，她会越变越大，啪的一声炸开。</span>
           </a>
         </li>
       </ul>
@@ -1449,30 +1462,22 @@
     <section id="archive" class="wrap sect">
       <header class="sect-h rv">
         <h2>练习存档</h2>
-        <p class="sect-n">小交互实验与早期 HTML / CSS 练习页，留着当进度条</p>
-        <span class="count">11 条</span>
+        <p class="sect-n">刚学写网页时做的，贪吃蛇也在这儿。</p>
+        <span class="count">10 个</span>
       </header>
 
       <ol class="log rv">
         <li>
-          <a href="cirno/">
-            <span class="n">01</span>
-            <span class="t">Cirno Fumo ⑨ 冰爆增殖</span>
-            <span class="k">2D 物理堆叠 + 点击爆裂</span>
-            <span class="ext">↗</span>
-          </a>
-        </li>
-        <li>
           <a href="coplittest.html">
-            <span class="n">02</span>
-            <span class="t">8bit 风格贪吃蛇</span>
-            <span class="k">连续蛇身 + BGM</span>
+            <span class="n">01</span>
+            <span class="t">8 位贪吃蛇</span>
+            <span class="k">方向键或 WASD</span>
             <span class="ext">↗</span>
           </a>
         </li>
         <li>
           <a href="threejs.html">
-            <span class="n">03</span>
+            <span class="n">02</span>
             <span class="t">Three.js 起步</span>
             <span class="k">第一个 canvas</span>
             <span class="ext">↗</span>
@@ -1480,7 +1485,7 @@
         </li>
         <li>
           <a href="html表单.html">
-            <span class="n">04</span>
+            <span class="n">03</span>
             <span class="t">HTML 表单</span>
             <span class="k">input / label</span>
             <span class="ext">↗</span>
@@ -1488,7 +1493,7 @@
         </li>
         <li>
           <a href="htm区块.html">
-            <span class="n">05</span>
+            <span class="n">04</span>
             <span class="t">块级与行内元素</span>
             <span class="k">div / span</span>
             <span class="ext">↗</span>
@@ -1496,7 +1501,7 @@
         </li>
         <li>
           <a href="常见文本标签联系.html">
-            <span class="n">06</span>
+            <span class="n">05</span>
             <span class="t">常见文本标签</span>
             <span class="k">排版练习</span>
             <span class="ext">↗</span>
@@ -1504,7 +1509,7 @@
         </li>
         <li>
           <a href="html属性练习.html">
-            <span class="n">07</span>
+            <span class="n">06</span>
             <span class="t">HTML 属性</span>
             <span class="k">属性与取值</span>
             <span class="ext">↗</span>
@@ -1512,7 +1517,7 @@
         </li>
         <li>
           <a href="css选择器.html">
-            <span class="n">08</span>
+            <span class="n">07</span>
             <span class="t">CSS 选择器</span>
             <span class="k">层级与优先级</span>
             <span class="ext">↗</span>
@@ -1520,7 +1525,7 @@
         </li>
         <li>
           <a href="ccs常用属性.html">
-            <span class="n">09</span>
+            <span class="n">08</span>
             <span class="t">CSS 常用属性</span>
             <span class="k">盒模型 / 定位</span>
             <span class="ext">↗</span>
@@ -1528,15 +1533,15 @@
         </li>
         <li>
           <a href="CSS样式导入html文件方法.html">
-            <span class="n">10</span>
+            <span class="n">09</span>
             <span class="t">CSS 引入方式</span>
-            <span class="k">link / @import</span>
+            <span class="k">内联、内部和外部样式</span>
             <span class="ext">↗</span>
           </a>
         </li>
         <li>
           <a href="模板1.html">
-            <span class="n">11</span>
+            <span class="n">10</span>
             <span class="t">模板练习</span>
             <span class="k">页面骨架</span>
             <span class="ext">↗</span>
@@ -1548,20 +1553,16 @@
     <!-- ================= 关于 ================= -->
     <section id="about" class="wrap sect">
       <header class="sect-h rv">
-        <h2>关于</h2>
-        <p class="sect-n">这个站点是怎么来的</p>
+        <h2>关于这家便利店</h2>
       </header>
 
       <div class="about">
         <div class="rv">
           <p>
-            我在做一个关于深夜的场景系列：便利店、雨、路口，以及一些<strong>能被人走进去看一眼</strong>的空间。
-            技术上用 Three.js 加原生 JS，做法更接近「把一张照片重新摆成模型」——
-            先把光的位置和颜色定下来，再往里放东西。
+            做街角模型时，我先定灯的位置和颜色，再往店里摆货架。
           </p>
           <p>
-            这个站点是纯静态的手写页面，托管在 GitHub Pages 上，没有埋点、没有 cookie、没有数据库。
-            域名只是为了让地址短一点，短到可以口述给别人。
+            后来我又做了《凌晨两点零七分》。这回可以走进店里，跟店员说话。换一组技能再走一遍，同一家店里能看到的东西也会不一样。
           </p>
         </div>
 
@@ -1580,7 +1581,7 @@
           </div>
           <div>
             <dt>字体</dt>
-            <dd>系统字体，不加载外部资源</dd>
+            <dd>系统字体</dd>
           </div>
         </dl>
       </div>
@@ -1590,20 +1591,20 @@
   <footer class="foot">
     <div class="wrap foot-in">
       <span>© <span id="y">2026</span> bingwenwang.top</span>
-      <span>静态页面 · GitHub Pages 托管</span>
+      <a href="https://github.com/mauyumaster/test2">网站源码 ↗</a>
       <a href="#main">回到顶部 ↑</a>
     </div>
   </footer>
 
   <!-- 左下角主页交互模式轮换控制器（与右下角 BGM 对称） -->
-  <div id="mode-dock" aria-label="主页交互模式切换">
-    <button id="mode-switch" type="button" aria-label="切换主页交互模式">
+  <div id="mode-dock" aria-label="首页样式">
+    <button id="mode-switch" type="button" aria-label="切换首页样式">
       <span class="m-dot" aria-hidden="true"></span>
       <span class="m-code">01</span>
-      <span class="m-name">扭蛋池</span>
+      <span class="m-name">扭蛋机</span>
       <span class="m-swap" aria-hidden="true">⇄</span>
     </button>
-    <button id="mode-reset" type="button" title="重置玻璃球" aria-label="重置玻璃球">↺</button>
+    <button id="mode-reset" type="button" title="重置扭蛋" aria-label="重置扭蛋">↺</button>
   </div>
 
   <!-- BGM：右下角播放器，封面即按钮面。播放时封面随圆形容器一同旋转。 -->
@@ -1787,7 +1788,10 @@
           var nameEl = btn.querySelector('.m-name');
           if (codeEl) codeEl.textContent = mod.code || '01';
           if (nameEl) nameEl.textContent = mod.shortLabel || mod.label || id;
-          btn.setAttribute('title', '当前模式：' + (mod.label || id) + '（点击切换下一套主页交互）');
+          var next = registry[order[(order.indexOf(id) + 1) % order.length]];
+          var hint = '切换到' + (next.shortLabel || next.label);
+          btn.setAttribute('title', hint);
+          btn.setAttribute('aria-label', hint);
         }
       }
 
@@ -2996,7 +3000,7 @@
         window.__HOME_MODES.register('orrery', {
           order: 2,
           code: '02',
-          label: '黑洞恒星系',
+          label: '黑洞轨道',
           shortLabel: '黑洞轨道',
           mount: mountOrrery,
           unmount: unmountOrrery

@@ -115,7 +115,7 @@
 
     var h = '<div class="idle-head">' + W.regionName(p.x, p.z) + '</div>';
     h += '<div class="idle-sub">' +
-         (near.length ? '够得着 ' + near.length + ' 样' : '附近没有够得着的东西，走两步看看') +
+         (near.length ? '够得着 ' + near.length + ' 样' : '走近一点看看') +
          '</div><div class="idle-list">';
     near.forEach(function (n) {
       h += '<button class="choice idle-i' + (n.kind === 'detail' ? ' idle-detail' : '') +
@@ -153,7 +153,7 @@
     var d = W.detailStats();
     hud.innerHTML =
       '<div class="hud-region">' + W.regionName(p.x, p.z) + '</div>' +
-      '<div class="hud-detail" title="只有相应技能够高、或内化了某个想法的人，才会在场景里看见这些东西。">' +
+      '<div class="hud-detail" title="有些细节要提高对应技能，或内化某个想法才能看见。">' +
         '细节 <b>' + d.seen + '</b> / ' + d.total + '</div>';
     /* 左栏与 HUD 抢的是同一个角。任何一栏打开时 HUD 让位，
        否则「马路上 / 细节 0/11」会正好压在技能表的表头上。 */
@@ -200,7 +200,7 @@
       var back = document.createElement('button');
       back.className = 'choice back-scene';
       back.innerHTML = (W.loop.current ? '↩ 走开' : '↩ 走到街面上') +
-        '<span class="kbd-hint">点击 或 按 E</span>';
+        '<span class="kbd-hint">点击或按 E</span>';
       back.onclick = function () { W.loop.backToScene(); };
       st.appendChild(back);
       /* 新节点从头读 */

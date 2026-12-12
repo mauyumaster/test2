@@ -17,7 +17,6 @@ window.THREE = THREE;
     {
       id: 'midnight',
       serial: 'NO.01',
-      title: '凌晨两点零七分 · 便利店',
       shortTitle: '两点零七分',
       href: 'midnight-store/',
       preview: 'midnight-store/preview.png',
@@ -25,14 +24,12 @@ window.THREE = THREE;
       shellHex: 0xeb9f26,
       emissiveHex: 0x6b3d00,
       rgb: '235, 159, 38',
-      tags: ['Three.js', '步行叙事', '手机横屏'],
-      desc: '可以走进去的深夜便利店。WASD 漫步，点东西看它离你有多远。琥珀灯火下的一间店，手机横屏同样能走。',
-      cta: '进入便利店 ↗'
+      tags: ['互动故事', '手机横屏'],
+      cta: '进店 ↗'
     },
     {
       id: 'rainy',
       serial: 'NO.02',
-      title: '雨夜便利店街角',
       shortTitle: '雨夜街角',
       href: 'rainy-store/',
       preview: 'rainy-store/preview.png',
@@ -40,14 +37,12 @@ window.THREE = THREE;
       shellHex: 0x2d9ee6,
       emissiveHex: 0x093a66,
       rgb: '50, 162, 232',
-      tags: ['Three.js', '三渲二', '微缩模型'],
-      desc: '三渲二风格的微缩街角摆件，拖拽旋转、滚动缩放，从任意角度看这场下不完的雨。',
-      cta: '查看微缩模型 ↗'
+      tags: ['微缩模型', '三渲二'],
+      cta: '看街角 ↗'
     },
     {
       id: 'galaxy',
       serial: 'NO.03',
-      title: '星系数据浏览器',
       shortTitle: '星系浏览器',
       href: 'web/indexdemo.html',
       preview: 'shots/galaxy.png',
@@ -55,14 +50,12 @@ window.THREE = THREE;
       shellHex: 0x8b62f0,
       emissiveHex: 0x2f156e,
       rgb: '155, 120, 255',
-      tags: ['WebGL', '9000+ 节点', '交互星图'],
-      desc: '九千多个节点组成的星空，左键旋转、滚轮缩放，粒子按属性着色，可以飞进去看清每一片星云。',
-      cta: '飞进星系 ↗'
+      tags: ['故宫藏品', '数据可视化'],
+      cta: '打开星图 ↗'
     },
     {
       id: 'cirno',
       serial: 'NO.04',
-      title: 'Cirno ⑨ 冰爆增殖',
       shortTitle: 'Cirno ⑨',
       href: 'cirno/',
       preview: 'cirno/assets/fumo_classic.png',
@@ -70,9 +63,8 @@ window.THREE = THREE;
       shellHex: 0x35c9f5,
       emissiveHex: 0x0a4b63,
       rgb: '76, 216, 255',
-      tags: ['Canvas 2D', '刚体堆叠', 'Web Audio'],
-      desc: '琪露诺 Fumo 主题物理增殖实验页：短点分裂小元素、长按蓄力爆裂、拖拽抛甩与冰晶合成音效。',
-      cta: '打开冰爆页 ↗',
+      tags: ['琪露诺 Fumo', '物理小实验'],
+      cta: '玩一下 ↗',
       cirnoAssets: [
         'cirno/assets/fumo_classic.png',
         'cirno/assets/fumo_summer.png',
@@ -85,7 +77,6 @@ window.THREE = THREE;
     {
       id: 'archive',
       serial: 'NO.05',
-      title: '练习存档 · 10 条',
       shortTitle: '练习存档',
       href: '#archive',
       preview: '',
@@ -93,27 +84,28 @@ window.THREE = THREE;
       shellHex: 0xe24d3f,
       emissiveHex: 0x61130c,
       rgb: '239, 91, 76',
-      tags: ['HTML / CSS', '早期实验', '进度条'],
-      desc: '从 8bit 贪吃蛇、第一个 Three.js canvas 到基础排版与选择器——留着当进度条的 10 份早期练习页。',
-      cta: '查看下方存档 ↓',
-      isArchive: true,
-      archiveItems: [
-        { code: '8bit', title: '8bit 风格贪吃蛇', sub: '连续蛇身 + BGM', href: 'coplittest.html' },
-        { code: '3D', title: 'Three.js 起步', sub: '第一个 canvas', href: 'threejs.html' },
-        { code: 'FORM', title: 'HTML 表单', sub: 'input / label', href: 'html表单.html' },
-        { code: 'DIV', title: '块级与行内元素', sub: 'div / span', href: 'htm区块.html' },
-        { code: 'TEXT', title: '常见文本标签', sub: '排版练习', href: '常见文本标签联系.html' },
-        { code: 'ATTR', title: 'HTML 属性', sub: '属性与取值', href: 'html属性练习.html' },
-        { code: 'CSS', title: 'CSS 选择器', sub: '层级与优先级', href: 'css选择器.html' },
-        { code: 'BOX', title: 'CSS 常用属性', sub: '盒模型 / 定位', href: 'ccs常用属性.html' },
-        { code: 'LINK', title: 'CSS 引入方式', sub: 'link / @import', href: 'CSS样式导入html文件方法.html' },
-        { code: 'TPL', title: '模板练习', sub: '页面骨架', href: '模板1.html' }
-      ]
+      tags: ['HTML', 'CSS', 'JavaScript'],
+      isArchive: true
     }
   ];
 
   var WORK_BY_ID = {};
-  for (var wi = 0; wi < WORKS.length; wi++) WORK_BY_ID[WORKS[wi].id] = WORKS[wi];
+  // 卡片沿用首页的静态清单；用链接匹配，调整清单顺序不影响扭蛋。
+  WORKS.forEach(function (work) {
+    WORK_BY_ID[work.id] = work;
+    if (work.isArchive) {
+      work.archiveItems = Array.from(document.querySelectorAll('#archive .log a'), function (link) {
+        return { code: link.querySelector('.n').textContent, title: link.querySelector('.t').textContent,
+          href: link.getAttribute('href') };
+      });
+      work.title = work.shortTitle + ' · ' + work.archiveItems.length + ' 个';
+      work.desc = document.querySelector('#archive .sect-n').textContent;
+    } else {
+      var entry = document.querySelector('#works .wlist a[href="' + work.href + '"]');
+      work.title = entry ? entry.querySelector('b').textContent : work.shortTitle;
+      work.desc = entry ? entry.querySelector('span').textContent : '';
+    }
+  });
 
   /* 3D 展示仓内部物理空间常量（世界单位：填满视口的宽屏展示仓） */
   var BOX_HALF_X = 4.20;
@@ -373,7 +365,7 @@ window.THREE = THREE;
     g.fillText('GASHAPON', 384, 155);
     g.font = '700 24px ui-monospace, Consolas, sans-serif';
     g.fillStyle = 'rgba(235, 184, 86, 0.28)';
-    g.fillText('SERIES 01 · 5 COLLECTIBLE WORKS', 384, 206);
+    g.fillText('4 PROJECTS + ARCHIVE', 384, 206);
 
     var cols = ['#eb9f26', '#32a2e8', '#9b78ff', '#4cd8ff', '#ef5b4c'];
     for (var i = 0; i < cols.length; i++) {
@@ -471,7 +463,7 @@ window.THREE = THREE;
     g.fillStyle = '#ffffff';
     g.font = '800 28px ui-monospace, Consolas, monospace';
     g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText('ARCHIVE ×10', 160, 44);
+    g.fillText('ARCHIVE ×' + WORK_BY_ID.archive.archiveItems.length, 160, 44);
     var pills = [
       { x: 96, y: 132, t: '8bit', c: '#eb9f26' }, { x: 220, y: 132, t: '3D', c: '#32a2e8' },
       { x: 82, y: 186, t: 'CSS', c: '#8b62f0' }, { x: 162, y: 186, t: 'HTML', c: '#e24d3f' },
@@ -1541,7 +1533,7 @@ window.THREE = THREE;
             '<h3>' + escapeHtml(work.title) + '</h3>' +
             '<p>' + escapeHtml(work.desc) + '</p>' +
           '</div>' +
-          '<button type="button" class="cap-card-close" aria-label="关闭蛋纸说明书">×</button>' +
+          '<button type="button" class="cap-card-close" aria-label="关闭介绍">×</button>' +
         '</div>' +
         '<div class="cap-arch-grid">' + listHtml + '</div>';
     } else {
@@ -1555,10 +1547,10 @@ window.THREE = THREE;
             '<p>' + escapeHtml(work.desc) + '</p>' +
             '<div class="cap-card-actions">' +
               '<a class="cap-card-go" href="' + escapeHtml(work.href) + '">' + escapeHtml(work.cta) + '</a>' +
-              '<span class="cap-card-tip">长按 3D 扭蛋蓄力炸蛋 · 1.5s 自动补货</span>' +
+              '<span class="cap-card-tip">按 Esc 或点空白处关闭</span>' +
             '</div>' +
           '</div>' +
-          '<button type="button" class="cap-card-close" aria-label="关闭蛋纸说明书">×</button>' +
+          '<button type="button" class="cap-card-close" aria-label="关闭介绍">×</button>' +
         '</div>';
     }
 
@@ -2346,8 +2338,8 @@ window.THREE = THREE;
     window.__HOME_MODES.register('capsule', {
       order: 1,
       code: '01',
-      label: '3D 作品扭蛋机',
-      shortLabel: '3D 扭蛋机',
+      label: '作品扭蛋机',
+      shortLabel: '扭蛋机',
       hasReset: true,
       mount: mount,
       unmount: unmount

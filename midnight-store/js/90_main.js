@@ -185,9 +185,11 @@
       requestAnimationFrame(frame);
     }
 
-    /* 场景统计写进标题，方便无头自检一条 grep 就能读到 */
-    document.title = '凌晨两点零七分 · ' + DE.SCENE.count + ' 节点 / ' +
-      stats.solids + ' 碰撞体 / ' + stats.occluders + ' 遮挡体';
+    // 仅截图自检时把场景统计写进标题。
+    if (STILL) {
+      document.title = '凌晨两点零七分 · ' + DE.SCENE.count + ' 节点 / ' +
+        stats.solids + ' 碰撞体 / ' + stats.occluders + ' 遮挡体';
+    }
 
     frame();
   }

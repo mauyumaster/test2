@@ -3,7 +3,8 @@
 
 <head>
     <meta charset="UTF-8">
-    <title>Galactic Data Visualizer - NMS Edition</title>
+    <title>星系数据浏览器</title>
+    <meta name="description" content="九千多张故宫藏品照片，每张在星图上占一个点。拖动星图换个角度，或随机看一颗星对应的文件名。">
     <style>
         body {
             margin: 0;
@@ -58,10 +59,10 @@
 <body>
     <div id="ui">
         <h2>星系数据浏览器</h2>
-        <input type="file" id="csvFile" accept=".csv">
-        <div id="status" style="margin-top:10px; font-size: 14px; color: #00f2fe;">等待扫描星图数据...</div>
-        <div class="hint">● 鼠标左键旋转 | ● 滚轮缩放<br>● 粒子效果：加法色辉光渲染</div>
-        <button id="modeBtn" style="margin-top:10px; width:100%; padding:8px;">开启探索模式</button>
+        <input type="file" id="csvFile" accept=".csv" aria-label="选择自己的星图数据（CSV）">
+        <div id="status" style="margin-top:10px; font-size: 14px; color: #00f2fe;">正在加载星图…</div>
+        <div class="hint">拖动旋转，滚轮缩放。<br>星点的颜色表示分组。</div>
+        <button id="modeBtn" style="margin-top:10px; width:100%; padding:8px;">随机看一颗星</button>
     </div>
 
     <div id="canvas-container"></div>
@@ -177,7 +178,7 @@
         async function loadInitialData() {
             try {
                 const statusEl = document.getElementById('status');
-                statusEl.innerText = "正在同步星图数据...";
+                statusEl.innerText = "正在加载星图…";
                 // 1. 发起请求
                 const response = await fetch(GALAXY_CONFIG.csvUrl);
                 // 2. 检查响应状态
@@ -195,13 +196,13 @@
 
                 if (currentGalaxyData && currentGalaxyData.length > 0) {
                     createGalaxy(currentGalaxyData);
-                    statusEl.innerText = `星图载入成功：共 ${currentGalaxyData.length} 个节点`;
+                    statusEl.innerText = `星图上有 ${currentGalaxyData.length} 个点`;
                 } else {
-                    statusEl.innerText = "错误：CSV 内容格式不正确";
+                    statusEl.innerText = "没读到星点。请检查 CSV 的列和数据。";
                 }
             } catch (error) {
                 console.error("加载失败:", error);
-                document.getElementById('status').innerText = "加载失败，请按 F12 查看控制台报错";
+                document.getElementById('status').innerText = "没能加载星图。请刷新页面，或选择本地 CSV 文件。";
             }
         }
 
@@ -307,7 +308,7 @@
 
         function jumpToRandomStar() {
             if (!currentGalaxyData || currentGalaxyData.length === 0) {
-                alert("请先上传 CSV 数据！");
+                alert("还没有星点。等星图加载好，或选择一个 CSV 文件。");
                 return;
             }
 
@@ -329,7 +330,7 @@
 
             // 更新 UI 显示当前正在观察的文物
             const fileName = star.path.split(/[\\/]/).pop(); // 兼容不同系统的路径分隔符
-            document.getElementById('status').innerText = `当前坐标锁定：${fileName}`;
+            document.getElementById('status').innerText = `对应文件：${fileName}`;
 
             // 强制更新控制器
             controls.update();
@@ -343,7 +344,7 @@
                 currentGalaxyData = parseCSV(event.target.result);
 
                 createGalaxy(currentGalaxyData);
-                document.getElementById('status').innerText = `已接入星路：${currentGalaxyData.length} 恒星坐标`;
+                document.getElementById('status').innerText = `星图上有 ${currentGalaxyData.length} 个点`;
             };
             reader.readAsText(file);
         });
@@ -352,11 +353,11 @@
             EXPLORE_CONFIG.isExploreMode = !EXPLORE_CONFIG.isExploreMode;
 
             if (EXPLORE_CONFIG.isExploreMode) {
-                document.getElementById('modeBtn').innerText = "返回总览模式";
+                document.getElementById('modeBtn').innerText = "返回整张星图";
                 // 假设你把 parseCSV 处理后的 data 存为了全局变量 currentGalaxyData
                 jumpToRandomStar(currentGalaxyData);
             } else {
-                document.getElementById('modeBtn').innerText = "开启探索模式";
+                document.getElementById('modeBtn').innerText = "随机看一颗星";
                 // 返回中心
                 const center = points.geometry.boundingSphere.center;
                 controls.target.copy(center);
