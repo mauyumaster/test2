@@ -1174,7 +1174,24 @@
       -webkit-backdrop-filter: blur(14px);
       border: 1px solid rgba(255, 255, 255, 0.14);
       box-shadow: 0 10px 28px rgba(0, 0, 0, 0.52);
+      transition: opacity .22s ease;
     }
+    #capsule-stage[data-diving="1"] .cap-upper,
+    #capsule-stage[data-diving="1"] .cap-hud-bar,
+    #capsule-stage[data-diving="1"] #capsule-labels {
+      opacity: 0;
+      pointer-events: none;
+    }
+    #cap-dive-veil {
+      position: absolute;
+      inset: 0;
+      z-index: 9;
+      pointer-events: none;
+      opacity: 0;
+      background: radial-gradient(circle at 50% 48%, rgba(var(--dive-rgb, 255, 255, 255), 0.36) 0%, #070a12 72%);
+      transition: opacity .16s linear;
+    }
+    #cap-dive-veil[data-active="1"] { pointer-events: auto; }
     .cap-hud-btn {
       display: inline-flex;
       align-items: center;
@@ -1372,7 +1389,7 @@
         <div class="cap-intro">
           <p class="cap-kicker">作品扭蛋机 · 共 5 颗</p>
           <h1>凌晨两点零七分，雨还没停。</h1>
-          <p class="cap-hint">点一颗看介绍。<span class="motion-hint">按住会炸开，拖着松手就能甩出去。</span></p>
+          <p class="cap-hint">点一颗看介绍。<span class="motion-hint">长按炸开直接进作品，拖着松手就能甩出去。</span></p>
         </div>
         <article id="capsule-card" data-open="0" aria-hidden="true" aria-live="polite"></article>
       </div>
@@ -1381,6 +1398,7 @@
         <span class="cap-hud-sep" aria-hidden="true"></span>
         <span class="cap-hud-tip">一颗扭蛋装一件作品，还有一颗装着早期练习。</span>
       </div>
+      <div id="cap-dive-veil" aria-hidden="true"></div>
     </section>
 
     <!-- ================= 首屏 ================= -->
@@ -1652,10 +1670,9 @@
   </script>
 
   <script>
-    /* BGM：右下角按钮，点击播放/暂停，循环。
-       默认播放：进页面即尝试「静音预播」（浏览器允许无手势静音播放），
-       用户第一次与页面交互（点击/触摸/按键）的瞬间开声并渐入到默认音量。
-       音量：默认 0.30；播放渐入 1.5s、暂停渐出 1s（渐出结束才真正 pause）。
+    /* BGM：右下角唱片按钮，默认静音且不自动播放。
+       仅当用户主动点击右下角唱片按钮时才开始加载并播放，点击页面其他交互区域不触发音乐。
+       音量：默认 0.30；播放渐入 1.5s、暂停渐出 1s（渐出结束才真正 pause 并静音）。
        文件缺失/解码失败时按钮变灰。 */
     (function () {
       var btn = document.getElementById('bgm-play');
@@ -1663,7 +1680,7 @@
       if (!btn || !au || !('HTMLAudioElement' in window)) return;
 
       var VOL = 0.30, FADE_IN = 1.5, FADE_OUT = 1.0;
-      var playing = 0, broken = 0, fade = 0, preplay = 0;
+      var playing = 0, broken = 0, fade = 0;
 
       function paint() {
         btn.setAttribute('data-playing', playing ? '1' : '0');
@@ -1688,73 +1705,34 @@
         }, 16);
       }
 
-      /* 首次交互：解除静音预播并真正开声（预播可能被浏览器拦下、音频仍
-         停在 paused —— 必须在这里调 play()，只解静音会「按钮亮了却没声」）。
-         onlyBtn：这次交互落在按钮上时置位，click 处理器据此识别「开声那
-         一下」，不会把它误判成暂停；落在页面其他地方则 open 直接完成，
-         之后按钮点击正常走播放/暂停。 */
-      var opened = 0;
-      function open(e) {
-        if (opened || broken) return;
-        var onBtn = !!(e && e.target && e.target.closest && e.target.closest('#bgm-play'));
-        window.removeEventListener('pointerdown', open, true);
-        window.removeEventListener('keydown', open, true);
-        window.removeEventListener('touchstart', open, true);
-        au.muted = false;
-        preplay = 0;
-        if (au.paused) {
-          var p = au.play();
-          if (p && p.catch) p.catch(function () { fail(); });
-        }
-        if (!playing) { playing = 1; paint(); }
-        gainTo(VOL, FADE_IN);
-        opened = onBtn ? 1 : -1;
-      }
-      window.addEventListener('pointerdown', open, true);
-      window.addEventListener('keydown', open, true);
-      window.addEventListener('touchstart', open, true);
-
       btn.addEventListener('click', function () {
         if (broken) return;
-        if (opened === 1) {
-          /* 首次交互就是这次点击（open 由按钮自己的 pointerdown 触发）：
-             不再把「开声」误判成「暂停」。 */
-          opened = 0;
-          return;
-        }
-        opened = 0;
         if (playing) {
-          /* 暂停：先渐出到 0，真正 pause 留在回调里 */
-          gainTo(0, FADE_OUT, function () { au.pause(); });
+          /* 暂停：先渐出到 0，真正 pause 与静音留在回调里 */
           playing = 0; paint();
+          gainTo(0, FADE_OUT, function () { au.pause(); au.muted = true; });
           return;
         }
+        au.muted = false;
+        au.loop = true;
         if (au.paused) {
-          /* 预播被浏览器拦下后的手动启动（按钮点击本身算手势） */
-          au.muted = false;
           au.volume = 0;
-          au.loop = true;
-          preplay = 0;
           var p = au.play();
           if (p && p.catch) p.catch(function () { fail(); });
         }
         playing = 1; paint();
         gainTo(VOL, FADE_IN);
       });
-      au.addEventListener('playing', function () { if (!preplay) { playing = 1; paint(); } });
-      au.addEventListener('pause', function () { if (playing && !preplay) { playing = 0; paint(); } });
+      au.addEventListener('playing', function () { if (!playing) { playing = 1; paint(); } });
+      au.addEventListener('pause', function () { if (playing) { playing = 0; paint(); } });
       au.addEventListener('error', function () { fail(); });
       /* 播放中被切走（如音频被中断）也复位按钮 */
-      au.addEventListener('ended', function () { playing = 0; paint(); });
+      au.addEventListener('ended', function () { playing = 0; au.muted = true; paint(); });
 
-      /* 静音预播：浏览器无手势也允许静音播放；播放起来即挂起等首次交互 */
+      /* 初始保持静音停播，等待用户点击唱片按钮 */
       au.loop = true;
       au.muted = true;
       au.volume = 0;
-      preplay = 1;
-      var pp = au.play();
-      if (pp && pp.catch) pp.catch(function () { preplay = 0; /* 被拦：走按钮点击路径 */ });
-
       paint();
     })();
   </script>
