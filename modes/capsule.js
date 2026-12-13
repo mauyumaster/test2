@@ -900,7 +900,8 @@ window.THREE = THREE;
   }
 
   var renderer = null, scene = null, camera = null, envRT = null;
-  var composer = null, bloomPass = null;
+  var composer = null, bloomPass = null, shadowDirty = true;
+  var pickNdc = null, pickWorld = null, lastCanvasCursor = '';
   var machineRoot = null, crankGroup = null, crankHitMesh = null;
   var turntableGroup = null, flapPivot = null, flapHitMesh = null;
   var chuteBallMesh = null, gemMeshes = [];
@@ -1295,7 +1296,7 @@ window.THREE = THREE;
     }
 
     // 全透水晶球几何（无缝整球，无塑料分界线）
-    sharedGeo.crystalSphere = new THREE.SphereGeometry(1, 36, 24);
+    sharedGeo.crystalSphere = new THREE.SphereGeometry(1, 28, 20);
     sharedGeo.cirnoPlane = new THREE.PlaneGeometry(1.10, 1.10);
     sharedGeo.miniPlinth = new THREE.CylinderGeometry(0.45, 0.50, 0.09, 24);
     sharedGeo.miniPlinthRing = new THREE.TorusGeometry(0.46, 0.018, 8, 28);
@@ -1303,7 +1304,7 @@ window.THREE = THREE;
     sharedGeo.chargeRing = new THREE.RingGeometry(1.12, 1.24, 36);
 
     // 副蛋迷你水晶球几何：无缝全透球 + 宝石晶核/星环/琪露诺全像立牌
-    sharedGeo.debrisSphere = new THREE.SphereGeometry(1, 16, 11);
+    sharedGeo.debrisSphere = new THREE.SphereGeometry(1, 14, 10);
     sharedGeo.debrisCore = new THREE.IcosahedronGeometry(0.45, 0);
     sharedGeo.debrisOrbit = new THREE.TorusGeometry(0.62, 0.020, 5, 22);
     sharedGeo.cirnoDebrisCard = new THREE.PlaneGeometry(1.26, 1.26);
@@ -1631,6 +1632,7 @@ window.THREE = THREE;
       delete labelPool[b.uid];
     }
     bodies.splice(idx, 1);
+    shadowDirty = true;
   }
 
   function enforceDebrisLimit() {
@@ -2371,15 +2373,32 @@ window.THREE = THREE;
     };
   }
 
+  function setCanvasCursor(cur) {
+    if (!canvas) return;
+    if (document.documentElement.classList.contains('wb-cursor-on')) {
+      if (lastCanvasCursor !== '') {
+        canvas.style.cursor = '';
+        lastCanvasCursor = '';
+      }
+      return;
+    }
+    if (lastCanvasCursor !== cur) {
+      canvas.style.cursor = cur;
+      lastCanvasCursor = cur;
+    }
+  }
+
   function pickAt(e) {
     var p = pointerToNDC(e);
-    raycaster.setFromCamera(new THREE.Vector2(p.ndcX, p.ndcY), camera);
+    if (!pickNdc) pickNdc = new THREE.Vector2();
+    pickNdc.set(p.ndcX, p.ndcY);
+    raycaster.setFromCamera(pickNdc, camera);
 
     var uiMeshes = [];
     if (crankHitMesh) uiMeshes.push(crankHitMesh);
     if (flapHitMesh) uiMeshes.push(flapHitMesh);
     for (var gi = 0; gi < gemMeshes.length; gi++) uiMeshes.push(gemMeshes[gi]);
-    var uiHits = raycaster.intersectObjects(uiMeshes, false);
+    var uiHits = uiMeshes.length ? raycaster.intersectObjects(uiMeshes, false) : [];
     if (uiHits.length) {
       return { kind: uiHits[0].object.userData.hitKind, workId: uiHits[0].object.userData.workId || null };
     }
@@ -2387,13 +2406,13 @@ window.THREE = THREE;
     var bestMaster = null, bestMasterT = Infinity;
     var bestDebris = null, bestDebrisT = Infinity;
     var ro = raycaster.ray.origin, rd = raycaster.ray.direction;
-    var worldPos = new THREE.Vector3();
+    if (!pickWorld) pickWorld = new THREE.Vector3();
 
     for (var i = 0; i < bodies.length; i++) {
       var b = bodies[i];
-      worldPos.set(b.x, b.y, b.z);
-      if (machineRoot) machineRoot.localToWorld(worldPos);
-      var ocx = ro.x - worldPos.x, ocy = ro.y - worldPos.y, ocz = ro.z - worldPos.z;
+      pickWorld.set(b.x, b.y, b.z);
+      if (machineRoot) machineRoot.localToWorld(pickWorld);
+      var ocx = ro.x - pickWorld.x, ocy = ro.y - pickWorld.y, ocz = ro.z - pickWorld.z;
       var proj = ocx * rd.x + ocy * rd.y + ocz * rd.z;
       var rad = b.r * (b.isMaster ? 1.08 : 1.34);
       var c = ocx * ocx + ocy * ocy + ocz * ocz - rad * rad;
@@ -2550,7 +2569,7 @@ window.THREE = THREE;
       var hit = pickAt(e);
       if (hoverState.kind !== hit.kind || hoverState.body !== hit.body) needsRender = true;
       hoverState = hit;
-      canvas.style.cursor = (hit.kind === 'body' || hit.kind === 'gem') ? 'pointer' : 'default';
+      setCanvasCursor((hit.kind === 'body' || hit.kind === 'gem') ? 'pointer' : 'default');
       syncCursorHint();
       return;
     }
@@ -2564,7 +2583,7 @@ window.THREE = THREE;
         applyScale(drag.body, drag.body.baseScale);
       }
       if (drag.mode === 'body') {
-        canvas.style.cursor = 'grabbing';
+        setCanvasCursor('grabbing');
         syncCursorHint();
       }
     }
@@ -2602,7 +2621,7 @@ window.THREE = THREE;
     var vx = drag.vx, vy = drag.vy;
     clearHoldTimer();
     drag.mode = 'none'; drag.body = null; drag.pointerId = -1;
-    canvas.style.cursor = 'default';
+    setCanvasCursor('default');
     syncCursorHint();
 
     if (mode === 'bg') {
@@ -2678,13 +2697,15 @@ window.THREE = THREE;
 
   function onResize() {
     needsRender = true;
+    shadowDirty = true;
     if (!mounted || !stageEl || !renderer || !camera) return;
     var rect = stageEl.getBoundingClientRect();
     canvasRectCache.left = rect.left;
     canvasRectCache.top = rect.top;
     W = Math.max(300, Math.round(rect.width));
     H = Math.max(420, Math.round(rect.height));
-    var dpr = Math.min(2, window.devicePixelRatio || 1);
+    var maxDpr = W <= 760 ? 1.25 : 1.5;
+    var dpr = Math.min(maxDpr, window.devicePixelRatio || 1);
     renderer.setPixelRatio(dpr);
     renderer.setSize(W, H, false);
     if (composer) {
@@ -2692,7 +2713,7 @@ window.THREE = THREE;
       composer.setSize(W, H);
     }
     if (bloomPass) {
-      bloomPass.resolution.set(W, H);
+      bloomPass.setSize(Math.max(128, Math.round(W * 0.5)), Math.max(128, Math.round(H * 0.5)));
     }
     camera.aspect = W / H;
     camera.updateProjectionMatrix();
@@ -2709,6 +2730,7 @@ window.THREE = THREE;
   }
 
   function layoutStaticMasters() {
+    shadowDirty = true;
     for (var i = bodies.length - 1; i >= 0; i--) removeBodyAt(i);
     var span = BOX_HALF_X * 0.62;
     for (var j = 0; j < WORKS.length; j++) {
@@ -2721,6 +2743,7 @@ window.THREE = THREE;
 
   function resetScene() {
     needsRender = true;
+    shadowDirty = true;
     restoreFromDive();
     setBackdropWork(null, true);
     clearRespawnTimers();
@@ -2936,6 +2959,10 @@ window.THREE = THREE;
   function renderFrame(dt) {
     if (!renderer || !scene || !camera) return;
     syncVisuals(dt);
+    if (shadowDirty && renderer.shadowMap) {
+      renderer.shadowMap.needsUpdate = true;
+      shadowDirty = false;
+    }
     if (composer) composer.render();
     else renderer.render(scene, camera);
     if (dive.shatteredBg) dive.shatterRendered = true;
@@ -2955,17 +2982,19 @@ window.THREE = THREE;
         if (diveP >= 0.56 && !dive.shatteredBg) shatterBackdropPane(dive.work);
         if (diveP >= 1 && dive.shatterRendered && !dive.navigated) completeDiveNavigation(dive.work);
       }
-      var active = needsRender || dive.active || backdropFade > 0 || (bloomPass && bloomPass.strength > 0.221) || crankAnim.active || flapAnim.active || shakeTime > 0 || sparks.length > 0 || drag.mode !== 'none' ||
-        Math.abs(cam.ptrX - cam.curPtrX) > 0.0015 || Math.abs(cam.ptrY - cam.curPtrY) > 0.0015 ||
-        Math.abs(cam.targetYaw - cam.yaw) > 0.0005 || Math.abs(cam.targetPitch - cam.pitch) > 0.0005 || Math.abs(cam.targetDist - cam.dist) > 0.002;
-      if (!active) {
+      var sceneMoved = dive.active || crankAnim.active || flapAnim.active || shakeTime > 0 || drag.mode !== 'none';
+      if (!sceneMoved) {
         for (var bi = 0; bi < bodies.length; bi++) {
           var bb = bodies[bi];
           if (!bb.asleep || bb.spawnPop < 1 || Math.abs(bb.swayZ) > 0.002 || Math.abs(bb.swayZVel) > 0.004 || Math.abs(bb.swayX) > 0.002 || Math.abs(bb.swayXVel) > 0.004) {
-            active = true; break;
+            sceneMoved = true; break;
           }
         }
       }
+      if (sceneMoved) shadowDirty = true;
+      var active = needsRender || sceneMoved || backdropFade > 0 || (bloomPass && bloomPass.strength > 0.221) || sparks.length > 0 ||
+        Math.abs(cam.ptrX - cam.curPtrX) > 0.003 || Math.abs(cam.ptrY - cam.curPtrY) > 0.003 ||
+        Math.abs(cam.targetYaw - cam.yaw) > 0.0005 || Math.abs(cam.targetPitch - cam.pitch) > 0.0005 || Math.abs(cam.targetDist - cam.dist) > 0.002;
       if (active) {
         var rem = dt;
         while (rem > 0.0005) {
@@ -3019,13 +3048,15 @@ window.THREE = THREE;
     raycaster = new THREE.Raycaster();
     dragPlane = new THREE.Plane();
 
-    renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
+    renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: false, alpha: false, powerPreference: 'high-performance' });
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.04;
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    if ('transmissionResolutionScale' in renderer) renderer.transmissionResolutionScale = 0.85;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+    renderer.shadowMap.autoUpdate = false;
+    renderer.shadowMap.needsUpdate = true;
+    if ('transmissionResolutionScale' in renderer) renderer.transmissionResolutionScale = 0.50;
 
     scene = new THREE.Scene();
     scene.background = new THREE.Color(0x04060b);
@@ -3040,7 +3071,7 @@ window.THREE = THREE;
     var keyLight = new THREE.DirectionalLight(0xfff1dc, 2.55);
     keyLight.position.set(5.2, 11.0, 7.2);
     keyLight.castShadow = true;
-    keyLight.shadow.mapSize.set(1024, 1024);
+    keyLight.shadow.mapSize.set(512, 512);
     keyLight.shadow.camera.near = 2;
     keyLight.shadow.camera.far = 26;
     keyLight.shadow.camera.left = -5.4;

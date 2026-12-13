@@ -48,7 +48,7 @@
       '.wb-cur-glyph { position: absolute; font: 700 11px/1 ui-sans-serif, system-ui, sans-serif; color: #f6f8fc; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85); opacity: 0; transition: opacity .14s ease; }\n' +
       '#wb-cursor[data-glyph="1"] .wb-cur-glyph { opacity: 1; }\n' +
       '#wb-cursor[data-glyph="1"] .wb-cur-dot { opacity: 0; }\n' +
-      '.wb-cur-pill { position: fixed; left: 0; top: 0; display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; background: rgba(9, 12, 20, 0.90); backdrop-filter: blur(12px) saturate(140%); -webkit-backdrop-filter: blur(12px) saturate(140%); border: 1px solid rgba(var(--cur-rgb), 0.36); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.08); color: #f4f6fb; font: 500 11.5px/1.25 "Geist", "PingFang SC", "Microsoft YaHei", sans-serif; letter-spacing: 0.01em; white-space: nowrap; opacity: 0; will-change: transform, opacity; transition: opacity .14s ease, border-color .18s ease; }\n' +
+      '.wb-cur-pill { position: fixed; left: 0; top: 0; display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; background: rgba(9, 12, 20, 0.94); border: 1px solid rgba(var(--cur-rgb), 0.36); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.08); color: #f4f6fb; font: 500 11.5px/1.25 "Geist", "PingFang SC", "Microsoft YaHei", sans-serif; letter-spacing: 0.01em; white-space: nowrap; opacity: 0; will-change: transform, opacity; transition: opacity .14s ease, border-color .18s ease; }\n' +
       '.wb-cur-pill[data-show="1"] { opacity: 1; }\n' +
       '.wb-cur-badge { width: 6px; height: 6px; border-radius: 50%; background: rgb(var(--cur-rgb)); box-shadow: 0 0 8px rgba(var(--cur-rgb), 0.9); flex-shrink: 0; }\n' +
       '.wb-cur-text { display: inline-block; }\n' +
@@ -295,9 +295,9 @@
     lastFrameTime = t;
 
     var reduced = isReduced();
-    var kRing = reduced ? 1 : (1 - Math.exp(-44 * dt));
-    var kScale = reduced ? 1 : (1 - Math.exp(-32 * dt));
-    var kPill = reduced ? 1 : (1 - Math.exp(-36 * dt));
+    var kRing = reduced ? 1 : (1 - Math.exp(-62 * dt));
+    var kScale = reduced ? 1 : (1 - Math.exp(-36 * dt));
+    var kPill = reduced ? 1 : (1 - Math.exp(-44 * dt));
 
     ringX += (mouseX - ringX) * kRing;
     ringY += (mouseY - ringY) * kRing;
