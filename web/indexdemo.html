@@ -36,6 +36,9 @@
             color: #666;
             margin-top: 8px;
         }
+        @media (hover: hover) and (pointer: fine) and (min-width: 761px) {
+            .touch-only-hint { display: none; }
+        }
 
         input[type="file"] {
             background: #222;
@@ -61,7 +64,7 @@
         <h2>星系数据浏览器</h2>
         <input type="file" id="csvFile" accept=".csv" aria-label="选择自己的星图数据（CSV）">
         <div id="status" style="margin-top:10px; font-size: 14px; color: #00f2fe;">正在加载星图…</div>
-        <div class="hint">拖动旋转，滚轮缩放。<br>星点的颜色表示分组。</div>
+        <div class="hint"><span class="touch-only-hint">拖动旋转，滚轮缩放。<br></span>星点的颜色表示分组。</div>
         <button id="modeBtn" style="margin-top:10px; width:100%; padding:8px;">随机看一颗星</button>
     </div>
 
@@ -393,7 +396,17 @@
 
         init();
         loadInitialData(); // 启动后立即自动加载
+        var cc = document.getElementById('canvas-container');
+        if (cc) {
+            cc.setAttribute('data-cursor-canvas', '拖动旋转 · 滚轮缩放');
+            cc.setAttribute('data-cursor-rgb', '79, 172, 254');
+            cc.addEventListener('pointerdown', function () {
+                cc.removeAttribute('data-cursor-canvas');
+                if (window.__WB_CURSOR) window.__WB_CURSOR.refresh();
+            }, { once: true });
+        }
     </script>
+    <script src="../modes/cursor.js" defer></script>
 </body>
 
 </html>

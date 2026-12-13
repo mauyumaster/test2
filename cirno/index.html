@@ -293,6 +293,10 @@
       }
       .btn { padding: 6px 11px; font-size: 12px; }
     }
+    @media (hover: hover) and (pointer: fine) and (min-width: 761px) {
+      .hud .sub { display: none; }
+      .hud h1 { margin-bottom: 16px; }
+    }
   </style>
 </head>
 
@@ -308,7 +312,7 @@
   <section class="hud" aria-label="控制台">
     <div class="badge"><i></i>琪露诺 Fumo</div>
     <h1><span>Cirno</span> ⑨ 冰爆增殖</h1>
-    <p class="sub">点一下变出几只小的，按住会炸开。试试拖着甩出去。</p>
+    <p class="sub">轻点变出几只小的，按住炸开，拖着甩出去。</p>
 
     <div class="pill">
       <div class="stats">
@@ -989,6 +993,9 @@
           hit.vy = 0;
           hit.omega *= 0.2;
           canvas.classList.add('dragging');
+          if (window.__WB_CURSOR) {
+            window.__WB_CURSOR.setCanvasHint(canvas, { kind: 'cirno', text: '点开分裂 · 按住炸开', rgb: '103, 212, 255', scale: 1.18 });
+          }
           try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
         } else {
           // 点击空白处：在鼠标位置生成较小的 Fumo/冰元素！
@@ -1011,7 +1018,17 @@
       });
 
       canvas.addEventListener('pointermove', function (e) {
-        if (!drag.active || e.pointerId !== drag.pointerId || !drag.body) return;
+        if (!drag.active || e.pointerId !== drag.pointerId || !drag.body) {
+          if (!drag.active && window.__WB_CURSOR && e.pointerType === 'mouse') {
+            var hov = hitTest(e.clientX, e.clientY);
+            if (hov) {
+              window.__WB_CURSOR.setCanvasHint(canvas, { kind: 'cirno', text: '点开分裂 · 按住炸开 · 拖着甩', rgb: '103, 212, 255', scale: 1.28 });
+            } else {
+              window.__WB_CURSOR.setCanvasHint(canvas, { kind: 'canvas', text: '点空白处变出琪露诺', rgb: '103, 212, 255', scale: 1.02 });
+            }
+          }
+          return;
+        }
         var px = e.clientX, py = e.clientY;
         var b = drag.body;
         var threshold = b.charge > 0.08 ? 14 : 7;
@@ -1021,6 +1038,9 @@
           if (b.charge > 0) {
             b.charge = 0;
             applyBodyScale(b, 1);
+          }
+          if (window.__WB_CURSOR) {
+            window.__WB_CURSOR.setCanvasHint(canvas, { kind: 'drag', rgb: '103, 212, 255', scale: 0.78, hidePill: true });
           }
         }
         if (!drag.moved) return;
@@ -1077,6 +1097,7 @@
         drag.body = null;
         drag.exploded = false;
         canvas.classList.remove('dragging');
+        if (window.__WB_CURSOR) window.__WB_CURSOR.clearCanvasHint(canvas);
         try { canvas.releasePointerCapture(e.pointerId); } catch (err) {}
       }
 
@@ -1523,6 +1544,9 @@
         var smooth = p * p * (3 - 2 * p);
         b.charge = p;
         applyBodyScale(b, 1 + 0.92 * smooth);
+        if (window.__WB_CURSOR) {
+          window.__WB_CURSOR.setCanvasHint(canvas, { kind: 'hold', text: '蓄力冰爆中…', rgb: '103, 212, 255', progress: p, scale: 1.44 });
+        }
 
         // 膨胀时向上/向内微抬，避免压穿底部或左右边界，同时唤醒周围邻居被推开
         if (b.y + b.boundR > H) b.y = Math.max(b.boundR, H - b.boundR);
@@ -1535,6 +1559,7 @@
           drag.active = false;
           drag.body = null;
           canvas.classList.remove('dragging');
+          if (window.__WB_CURSOR) window.__WB_CURSOR.clearCanvasHint(canvas);
           try { canvas.releasePointerCapture(drag.pointerId); } catch (err) {}
           drag.pointerId = null;
           explodeOriginalBody(b, 1.0);
@@ -1583,6 +1608,7 @@
       requestAnimationFrame(tick);
     })();
   </script>
+  <script src="../modes/cursor.js" defer></script>
 </body>
 
 </html>

@@ -37,5 +37,14 @@ window.addEventListener('error', function (e) {
 <script src="js/30_street.js"></script>
 <script src="js/40_weather.js"></script>
 <script src="js/90_main.js"></script>
+<script src="../modes/cursor.js" defer></script>
+<script>
+document.body.setAttribute('data-cursor-canvas', '拖动绕行 · 滚轮拉近');
+document.body.setAttribute('data-cursor-rgb', '102, 184, 255');
+window.addEventListener('pointerdown', function () {
+  document.body.removeAttribute('data-cursor-canvas');
+  if (window.__WB_CURSOR) window.__WB_CURSOR.refresh();
+}, { once: true });
+</script>
 </body>
 </html>

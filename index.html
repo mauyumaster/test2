@@ -1225,6 +1225,14 @@
       padding: 0 4px;
       white-space: nowrap;
     }
+    /* 桌面端由共用动态光标承载操作引导，去掉界面上的静态操作文案；手机/触屏端保留触屏提示 */
+    @media (hover: hover) and (pointer: fine) and (min-width: 761px) {
+      .cap-hint,
+      .cap-hud-sep,
+      .cap-hud-tip,
+      .cap-card-tip,
+      .touch-only { display: none !important; }
+    }
 
     /* 左下角交互模式切换胶囊（与右下角 #bgm 左右对称） */
     #mode-dock {
@@ -1389,7 +1397,7 @@
         <div class="cap-intro">
           <p class="cap-kicker">作品扭蛋机 · 共 5 颗</p>
           <h1>凌晨两点零七分，雨还没停。</h1>
-          <p class="cap-hint">点一颗看介绍。<span class="motion-hint">长按炸开直接进作品，拖着松手就能甩出去。</span></p>
+          <p class="cap-hint">轻点看介绍，长按炸开直接进作品。</p>
         </div>
         <article id="capsule-card" data-open="0" aria-hidden="true" aria-live="polite"></article>
       </div>
@@ -1444,7 +1452,7 @@
     <section id="works" class="wrap sect">
       <header class="sect-h rv">
         <h2>作品</h2>
-        <p class="sect-n"><span class="capsule-hint">不想抽扭蛋？直接选一件吧。</span><span class="orbit-hint">三颗星球分别对应前三件作品。<span class="motion-hint">拖动星球能改变轨道。</span></span><span class="list-hint">点名字打开作品。</span></p>
+        <p class="sect-n"><span class="capsule-hint">不想抽扭蛋？直接选一件吧。</span><span class="orbit-hint">三颗星球分别对应前三件作品。<span class="touch-only">拖动星球能改变轨道。</span></span><span class="list-hint touch-only">点名字打开作品。</span></p>
         <span class="count">4 件</span>
       </header>
 
@@ -2988,6 +2996,7 @@
       }
     })();
   </script>
+  <script src="modes/cursor.js" defer></script>
   <script type="module" src="modes/capsule.js"></script>
 </body>
 

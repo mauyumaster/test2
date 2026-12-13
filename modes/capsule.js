@@ -2206,6 +2206,7 @@ window.THREE = THREE;
       cardEl.setAttribute('aria-hidden', 'true');
     }
     if (stageEl) stageEl.setAttribute('data-diving', '1');
+    if (window.__WB_CURSOR && canvas) window.__WB_CURSOR.clearCanvasHint(canvas);
     if (diveVeilEl) {
       diveVeilEl.style.setProperty('--dive-rgb', work.rgb);
       diveVeilEl.setAttribute('data-active', '1');
@@ -2410,6 +2411,63 @@ window.THREE = THREE;
     return { kind: 'none' };
   }
 
+  function syncCursorHint() {
+    var api = window.__WB_CURSOR;
+    if (!api || !canvas) return;
+    if (!mounted || dive.active) { api.clearCanvasHint(canvas); return; }
+
+    if (drag.mode === 'body' && drag.body) {
+      var db = drag.body;
+      if (drag.moved) {
+        api.setCanvasHint(canvas, { kind: 'drag', rgb: db.work.rgb, scale: 0.76, hidePill: true });
+        return;
+      }
+      if (db.charge > 0) {
+        api.setCanvasHint(canvas, {
+          kind: 'hold',
+          text: db.isMaster ? ('破屏进入 ' + db.work.shortTitle + '…') : '蓄力分裂…',
+          rgb: db.work.rgb,
+          progress: db.charge,
+          scale: db.isMaster ? 1.44 : 1.24
+        });
+        return;
+      }
+      api.setCanvasHint(canvas, {
+        kind: db.isMaster ? 'crystal' : 'debris',
+        text: db.isMaster ? '点开 · 长按破屏进入' : '点一下分裂',
+        rgb: db.work.rgb,
+        scale: db.isMaster ? 1.18 : 1.05
+      });
+      return;
+    }
+
+    if (hoverState.kind === 'body' && hoverState.body) {
+      var hb = hoverState.body;
+      api.setCanvasHint(canvas, {
+        kind: hb.isMaster ? 'crystal' : 'debris',
+        text: hb.isMaster ? '点开 · 长按破屏进入' : '点一下再分裂',
+        rgb: hb.work.rgb,
+        scale: hb.isMaster ? 1.32 : 1.08
+      });
+      return;
+    }
+
+    if (hoverState.kind === 'gem' && hoverState.workId) {
+      var wk = WORK_BY_ID[hoverState.workId];
+      if (wk) {
+        api.setCanvasHint(canvas, {
+          kind: 'action',
+          text: '看「' + wk.shortTitle + '」',
+          rgb: wk.rgb,
+          scale: 1.24
+        });
+        return;
+      }
+    }
+
+    api.clearCanvasHint(canvas);
+  }
+
   function onPointerDown(e) {
     if (dive.active) return;
     if (e.button !== undefined && e.button !== 0) return;
@@ -2460,6 +2518,7 @@ window.THREE = THREE;
       dragPlane.setFromNormalAndCoplanarPoint(camDir.negate(), bWorld);
 
       wakeBody(b);
+      syncCursorHint();
       if (canvas.setPointerCapture) { try { canvas.setPointerCapture(e.pointerId); } catch (err) {} }
       return;
     }
@@ -2492,6 +2551,7 @@ window.THREE = THREE;
       if (hoverState.kind !== hit.kind || hoverState.body !== hit.body) needsRender = true;
       hoverState = hit;
       canvas.style.cursor = (hit.kind === 'body' || hit.kind === 'gem') ? 'pointer' : 'default';
+      syncCursorHint();
       return;
     }
     if (drag.pointerId !== e.pointerId) return;
@@ -2503,7 +2563,10 @@ window.THREE = THREE;
         drag.body.charge = 0;
         applyScale(drag.body, drag.body.baseScale);
       }
-      if (drag.mode === 'body') canvas.style.cursor = 'grabbing';
+      if (drag.mode === 'body') {
+        canvas.style.cursor = 'grabbing';
+        syncCursorHint();
+      }
     }
 
     if (drag.mode === 'bg') return;
@@ -2540,6 +2603,7 @@ window.THREE = THREE;
     clearHoldTimer();
     drag.mode = 'none'; drag.body = null; drag.pointerId = -1;
     canvas.style.cursor = 'default';
+    syncCursorHint();
 
     if (mode === 'bg') {
       if (!moved && selectedWorkId) closeCard();
@@ -2579,6 +2643,7 @@ window.THREE = THREE;
     if (b.isMaster && backdropWorkId !== b.workId) setBackdropWork(b.workId);
     applyScale(b, b.baseScale * (1 + p * 0.34));
     wakeAround(b.x, b.y, b.z, b.r * 2.5);
+    syncCursorHint();
 
     if (p >= 1) {
       clearHoldTimer();
@@ -2586,7 +2651,7 @@ window.THREE = THREE;
       drag.mode = 'none';
       drag.body = null;
       if (b.isMaster) triggerWorkDive(b);
-      else explodeBody(b);
+      else { explodeBody(b); syncCursorHint(); }
     }
   }
 
@@ -3082,6 +3147,7 @@ window.THREE = THREE;
     if (io) { io.disconnect(); io = null; }
 
     drag.mode = 'none'; drag.body = null;
+    if (window.__WB_CURSOR && canvas) window.__WB_CURSOR.clearCanvasHint(canvas);
     restoreFromDive();
     closeCard();
     for (var i = bodies.length - 1; i >= 0; i--) removeBodyAt(i);
